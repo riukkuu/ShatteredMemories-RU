@@ -32,7 +32,7 @@ Silent Hill: Shattered Memories — психологический хоррор:
 </tr>
 <tr>
 <td><img src="screenshots/launcher_settings.jpg" alt="Настройки лаунчера на русском: «Задержка звука в катсценах»"></td>
-<td><img src="screenshots/launcher_controls.jpg" alt="Экран управления на русском"></td>
+<td><img src="screenshots/game_menu.jpg" alt="Главное меню игры на русском: «Играть», «Настройки», «Выйти на рабочий стол»"></td>
 </tr>
 </table>
 

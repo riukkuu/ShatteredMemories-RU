@@ -33,7 +33,7 @@ sound, saves and modern controls takes the console's place.
 </tr>
 <tr>
 <td><img src="screenshots/launcher_settings.jpg" alt="Настройки лаунчера на русском: «Задержка звука в катсценах»"></td>
-<td><img src="screenshots/launcher_controls.jpg" alt="Экран управления на русском"></td>
+<td><img src="screenshots/game_menu.jpg" alt="In-game main menu in Russian: «Играть», «Настройки», «Выйти на рабочий стол»"></td>
 </tr>
 </table>
 
