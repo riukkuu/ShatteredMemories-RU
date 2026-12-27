@@ -28,11 +28,11 @@ sound, saves and modern controls takes the console's place.
 
 <table>
 <tr>
-<td><img src="screenshots/launcher_home.jpg" alt="Лаунчер: главное меню на русском"></td>
-<td><img src="screenshots/game_title.jpg" alt="Титульный экран игры: «НАЧАТЬ ИГРУ»"></td>
+<td><img src="screenshots/launcher_home.jpg" alt="Launcher main menu in Russian"></td>
+<td><img src="screenshots/launcher_settings.jpg" alt="Launcher settings in Russian: «Задержка звука в катсценах»"></td>
 </tr>
 <tr>
-<td><img src="screenshots/launcher_settings.jpg" alt="Настройки лаунчера на русском: «Задержка звука в катсценах»"></td>
+<td><img src="screenshots/game_title.jpg" alt="Game title screen: «НАЧАТЬ ИГРУ»"></td>
 <td><img src="screenshots/game_menu.jpg" alt="In-game main menu in Russian: «Играть», «Настройки», «Выйти на рабочий стол»"></td>
 </tr>
 </table>
