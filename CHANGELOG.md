@@ -1,9 +1,9 @@
 # Changes
 
-## 0.1.13-ru (русский форк)
+## 1.0 (русский форк)
 
-Форк [VictorMarcinschi/ShatteredMemories](https://github.com/VictorMarcinschi/ShatteredMemories) 0.1.13. Лицензия форка —
-GPL-3.0, код оригинала остаётся под MIT (`LICENSE-MIT`).
+Первый релиз русского форка на основе [VictorMarcinschi/ShatteredMemories](https://github.com/VictorMarcinschi/ShatteredMemories)
+0.1.13. Лицензия форка — GPL-3.0, код оригинала остаётся под MIT (`LICENSE-MIT`).
 
 - Лаунчер полностью на русском: меню, все 15 настроек с описаниями, экраны управления и установки, подсказки, диалоги.
 - Русская локализация игры от Metallist: патч `localization\ru` (~240 КБ, только строки и шрифт, без файлов игры).
