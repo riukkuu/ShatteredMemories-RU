@@ -33,8 +33,9 @@ the hints in the game show the buttons you use.
 
 ## Русская локализация
 
-Это форк проекта [VictorMarcinschi/ShatteredMemories](https://github.com/VictorMarcinschi/ShatteredMemories) (лицензия MIT):
-оригинальный рекомпилятор и его описание — там, здесь добавлены русский интерфейс и патч локализации.
+Это форк проекта [VictorMarcinschi/ShatteredMemories](https://github.com/VictorMarcinschi/ShatteredMemories) (исходный код
+под MIT; этот форк распространяется под GPL-3.0): оригинальный рекомпилятор и его описание — там, здесь добавлены
+русский интерфейс и патч локализации.
 
 Текст игры переведён на русский локализацией **Metallist** (перевод и шрифт; используется и распространяется с его
 разрешения). В репозитории лежит только сам патч — русские строки и шрифт (`localization\ru`, около 240 КБ), без
@@ -71,5 +72,8 @@ through yet. See [docs/STATUS.md](docs/STATUS.md).
 
 ## Licence
 
-MIT for this project's code ([LICENSE](LICENSE)). The game, its name and its content belong to their owners; this
-project is not affiliated with them. Tools used: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The fork as a whole is under the GNU General Public License v3.0 ([LICENSE](LICENSE)). The original project
+(VictorMarcinschi/ShatteredMemories) and the code taken from it are MIT-licensed ([LICENSE-MIT](LICENSE-MIT)). The
+game's Russian translation and font (`localization/ru`) are the work of Metallist, used and distributed with his
+permission. The game, its name and its content belong to their owners; this project is not affiliated with them.
+Tools used: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

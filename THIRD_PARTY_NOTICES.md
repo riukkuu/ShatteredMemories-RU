@@ -1,7 +1,8 @@
 # Third-party notices
 
-This project's own source is MIT-licensed ([LICENSE](LICENSE)). It contains two pieces of third-party
-source, listed first. Nothing was copied from emulators or decompilers. The other tools below were used
+The original project's source is MIT-licensed ([LICENSE-MIT](LICENSE-MIT)); this fork as a whole is distributed
+under GPL-3.0 ([LICENSE](LICENSE)). It contains two pieces of third-party source, listed first (both MIT,
+compatible with GPL-3.0). Nothing was copied from emulators or decompilers. The other tools below were used
 to build, analyse or check it. Each keeps its own licence; none of them is redistributed here.
 
 ## Included in the source
