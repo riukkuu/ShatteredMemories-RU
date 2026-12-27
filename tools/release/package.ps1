@@ -31,9 +31,9 @@ foreach ($t in 'shsm_shaders', 'shsm_ui_shaders') {
 
 # localization\ru: the Russian localization patch (translated strings and font only; no game files)
 $top = 'recomplauncher.json', 'README.md', 'README.ru.md', 'LICENSE', 'LICENSE-MIT', 'THIRD_PARTY_NOTICES.md', 'VERSION', 'CHANGELOG.md', 'CMakeLists.txt', 'CMakePresets.json'
-$dirs = 'runtime', 'launcher', 'frontend', 'third_party', 'docs', 'tests', 'tools\recomp', 'tools\gxreplay', 'tools\release', 'localization\ru'
+$dirs = 'runtime', 'launcher', 'frontend', 'third_party', 'docs', 'tests', 'tools\recomp', 'tools\gxreplay', 'tools\release', 'localization\ru', 'screenshots'
 $single = 'tools\setup.ps1', 'tools\localize.ps1', 'tools\build.ps1', 'tools\toolchain.ps1', 'tools\toolchain.txt'
-$source = '.cpp', '.h', '.inc', '.c', '.ico', '.vert', '.frag', '.comp', '.glsl', '.txt', '.md', '.ps1', '.py', '.json', '.bin', '.s', '.S', '.def'
+$source = '.cpp', '.h', '.inc', '.c', '.ico', '.vert', '.frag', '.comp', '.glsl', '.txt', '.md', '.ps1', '.py', '.json', '.bin', '.s', '.S', '.def', '.jpg', '.png'
 
 $stage = [IO.Path]::GetFullPath((Join-Path $Root (Join-Path $Out "stage-$version-$(Get-Date -Format yyyyMMddHHmmss)")))
 $dest = Join-Path $stage $name

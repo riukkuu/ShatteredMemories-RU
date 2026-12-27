@@ -1,5 +1,18 @@
 # Changes
 
+## 0.1.13-ru (русский форк)
+
+Форк [VictorMarcinschi/ShatteredMemories](https://github.com/VictorMarcinschi/ShatteredMemories) 0.1.13. Лицензия форка —
+GPL-3.0, код оригинала остаётся под MIT (`LICENSE-MIT`).
+
+- Лаунчер полностью на русском: меню, все 15 настроек с описаниями, экраны управления и установки, подсказки, диалоги.
+- Русская локализация игры от Metallist: патч `localization\ru` (~240 КБ, только строки и шрифт, без файлов игры).
+  Установщик применяет его сам после распаковки PAL-диска (`tools\localize.ps1`), повторный запуск безопасен.
+- Русский текст, который добавляет порт: справка по управлению на F1, подсказки про стик в игре, пункт «Выйти на
+  рабочий стол» в меню паузы.
+- `recomplauncher.json` переведён на русский.
+- В релизный zip входят `localization\ru`, `tools\localize.ps1`, `README.md`, `README.ru.md`, `LICENSE-MIT`.
+
 ## 0.1.13
 
 - HD textures: the set-up checks a pack before it does anything else. One for another game or console, or one of PNG files, is

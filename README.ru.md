@@ -1,53 +1,42 @@
-# Silent Hill: Shattered Memories — нативная версия для Windows
+# Silent Hill: Shattered Memories — русский форк для Windows
 
 [English version](README.md)
 
-**Пройдите Wii-версию Silent Hill: Shattered Memories как нативную игру для Windows — до 4K, 60 кадров в секунду и выше.**
+**Русский форк** статической рекомпиляции Silent Hill: Shattered Memories (Wii, PAL) для Windows. Основан на проекте
+[VictorMarcinschi/ShatteredMemories](https://github.com/VictorMarcinschi/ShatteredMemories) (MIT); этот форк в целом
+распространяется под GPL-3.0. Полное описание оригинала, его скриншоты и документация — там; всё, что не перечислено
+ниже, — его работа без изменений.
 
 Silent Hill: Shattered Memories — психологический хоррор: Гарри Мейсон ищет в заснеженном городе свою пропавшую дочь,
-с фонариком и телефоном, без оружия. Этот проект превращает Wii-версию игры (PAL, SHLPA4) в программу для Windows.
-Это статическая рекомпиляция, а не эмулятор: код игры один раз переводится в C++ и компилируется на вашем ПК, а место
-консоли занимает новый рантайм с графикой Vulkan, звуком, сохранениями и современным управлением.
+с фонариком и телефоном, без оружия. Рекомпиляция превращает Wii-версию игры в нативную программу для Windows: код игры
+один раз переводится в C++ и компилируется на вашем ПК, а место консоли занимает новый рантайм с графикой Vulkan,
+звуком, сохранениями и современным управлением.
 
-Указание, взмахи и встряхивание Wii Remote заменены клавиатурой с мышью или геймпадом Xbox/PlayStation, а подсказки
-в игре показывают кнопки, которыми вы пользуетесь.
+## Что добавлено в этом форке
 
-<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+- **Лаунчер на русском**: меню, все 15 настроек с описаниями, экраны управления и установки, подсказки и диалоги.
+- **Русская локализация игры** от **Metallist** (перевод текста и кириллический шрифт) — в виде небольшого патча
+  `localization\ru` (~240 КБ, только строки и шрифт, без файлов игры). Установщик применяет его к вашим файлам PAL-диска
+  сам; вручную — через `tools\localize.ps1`.
+- **Русский текст, который добавляет сам порт**: справка по управлению на F1, подсказки про стик в игре и пункт
+  «Выйти на рабочий стол» в меню паузы.
+- `recomplauncher.json` переведён на русский.
+- Лицензия: GPL-3.0 для форка, MIT для кода оригинального проекта ([LICENSE-MIT](LICENSE-MIT)).
+
+## Скриншоты
 
 <table>
 <tr>
-<td><a href="https://raw.githubusercontent.com/VictorMarcinschi/ShatteredMemories/main/screenshots/flashlight-in-the-snow.jpg"><img src="https://raw.githubusercontent.com/VictorMarcinschi/ShatteredMemories/main/screenshots/flashlight-in-the-snow.jpg" alt="Гарри в заснеженном дворе ночью с фонариком; в подсказке клавиша W"></a></td>
-<td><a href="https://raw.githubusercontent.com/VictorMarcinschi/ShatteredMemories/main/screenshots/the-crash.jpg"><img src="https://raw.githubusercontent.com/VictorMarcinschi/ShatteredMemories/main/screenshots/the-crash.jpg" alt="Разбитая красная машина сверху, Гарри лежит в снегу"></a></td>
+<td><img src="screenshots/launcher_home.jpg" alt="Лаунчер: главное меню на русском"></td>
+<td><img src="screenshots/game_title.jpg" alt="Титульный экран игры: «НАЧАТЬ ИГРУ»"></td>
 </tr>
 <tr>
-<td><a href="https://raw.githubusercontent.com/VictorMarcinschi/ShatteredMemories/main/screenshots/map-of-silent-hill.jpg"><img src="https://raw.githubusercontent.com/VictorMarcinschi/ShatteredMemories/main/screenshots/map-of-silent-hill.jpg" alt="Карта Сайлент Хилла в раме в свете фонарика"></a></td>
-<td><a href="https://raw.githubusercontent.com/VictorMarcinschi/ShatteredMemories/main/screenshots/settings-menu.jpg"><img src="https://raw.githubusercontent.com/VictorMarcinschi/ShatteredMemories/main/screenshots/settings-menu.jpg" alt="Страница настроек в меню для ПК"></a></td>
+<td><img src="screenshots/launcher_settings.jpg" alt="Настройки лаунчера на русском: «Задержка звука в катсценах»"></td>
+<td><img src="screenshots/launcher_controls.jpg" alt="Экран управления на русском"></td>
 </tr>
 </table>
 
-- Разрешение до 4K, от 60 до 240 кадров в секунду при правильной скорости игры
-- Клавиатура и мышь, геймпады Xbox и PlayStation, а в подсказках игры — соответствующие им значки кнопок
-- F1 показывает текущее управление; любую кнопку можно переназначить
-- Поддерживает ваш собственный пак HD-текстур ([docs/HD_TEXTURES.md](docs/HD_TEXTURES.md); в комплект не входит)
-- Собственное меню настроек и управления или меню RecompLauncher
-
-**Файлы игры не входят в комплект.** Нужен собственный диск.
-
-## Русская локализация
-
-Это форк проекта [VictorMarcinschi/ShatteredMemories](https://github.com/VictorMarcinschi/ShatteredMemories) (исходный код
-под MIT; этот форк распространяется под GPL-3.0): оригинальный рекомпилятор и его описание — там, здесь добавлены
-русский интерфейс и патч локализации.
-
-Текст игры переведён на русский локализацией **Metallist** (перевод и шрифт; используется и распространяется с его
-разрешения). В репозитории лежит только сам патч — русские строки и шрифт (`localization\ru`, около 240 КБ), без
-файлов игры. Установка применяет его сама после распаковки вашего PAL-диска (`tools\localize.ps1`); вручную:
-
-```
-powershell -ExecutionPolicy Bypass -File tools\localize.ps1 -Dir gamedata\extracted\DATA
-```
-
-Интерфейс лаунчера, настройки и подсказки управления тоже переведены на русский.
+**Файлы игры не входят в комплект.** Нужен собственный PAL-диск (SHLPA4).
 
 ## Как играть
 
@@ -58,17 +47,31 @@ powershell -ExecutionPolicy Bypass -File tools\localize.ps1 -Dir gamedata\extrac
    [Dolphin](https://dolphin-emu.org/) для чтения образов дисков (20 МБ). В Windows ничего не устанавливается.
 3. Играйте.
 
-Нужны Windows 10 или 11 (64-бит), процессор с AVX2, видеокарта с Vulkan 1.3 и около 8 ГБ свободного места.
+Нужны Windows 10 или 11 (64-бит), процессор с AVX2, видеокарта с Vulkan 1.3 и около 8 ГБ свободного места. Настройки,
+сохранения и журналы лежат в `userdata\` рядом с программой ([docs/LAUNCHER.md](docs/LAUNCHER.md)).
 
-Настройки, сохранения и журналы лежат в `userdata\` рядом с программой ([docs/LAUNCHER.md](docs/LAUNCHER.md)).
+## Русская локализация
+
+Текст игры переведён на русский **Metallist** (перевод и шрифт; используются и распространяются с его разрешения). В
+репозитории лежит только патч, без файлов игры: две сжатые таблицы русских строк для `files\data.arc` и сжатый шрифт
+`FontEUR` для `sys\main.dol`, по тем же смещениям и размерам, что и на PAL-диске. Установка применяет его сама после
+распаковки вашего диска; вручную:
+
+```
+powershell -ExecutionPolicy Bypass -File tools\localize.ps1 -Dir gamedata\extracted\DATA
+```
+
+Подробности: [localization/ru/README.md](localization/ru/README.md). Права на перевод и шрифт остаются за их автором:
+под GPL-3.0 они не перелицензируются, патч включён с его разрешения.
 
 ## Состояние
 
-Это ранняя версия: работают пролог, меню и первые улицы; целиком игра ещё не пройдена. См.
+Это ранняя версия оригинальной рекомпиляции: работают пролог, меню и первые улицы; целиком игра ещё не пройдена. См.
 [docs/STATUS.md](docs/STATUS.md).
 
 ## Документация
 
+Документация взята из оригинального проекта и написана на английском:
 [Управление](docs/CONTROLS.md) · [Меню](docs/LAUNCHER.md) · [HD-текстуры](docs/HD_TEXTURES.md) · [Состояние](docs/STATUS.md) ·
 [Как это работает](docs/DISCOVERY.md) · [Релизы и установка](docs/PACKAGING.md)
 
