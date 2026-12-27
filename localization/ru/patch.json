@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "name": "Русская локализация Silent Hill: Shattered Memories",
+  "author": "Metallist (перевод и шрифт)",
+  "note": "Патч содержит только русские строки и шрифт перевода; файлов игры в нём нет. Применяется к собственным извлечённым файлам PAL-диска (SHLPA4).",
+  "files": [
+    {
+      "path": "files/data.arc",
+      "size": 1501847552,
+      "vanilla_sha1": "000405b53cfe82b3d0bec559828152b2c19340d6",
+      "patched_sha1": "75949e906697b92817bb2fb808fe18aadd2d0882",
+      "writes": [
+        {
+          "offset": 1270173696,
+          "size": 110525,
+          "blob": "data_arc_2c238264.bin"
+        },
+        {
+          "offset": 1270284288,
+          "size": 110544,
+          "blob": "data_arc_2c238276.bin"
+        }
+      ]
+    },
+    {
+      "path": "sys/main.dol",
+      "size": 4572896,
+      "vanilla_sha1": "138107b5eae6ea5aeaa8d07563bb895b949db958",
+      "patched_sha1": "43981b5a04e6d7a67504a70dd54c2ed3a4db0920",
+      "writes": [
+        {
+          "offset": 4178008,
+          "size": 15364,
+          "blob": "main_dol_font.bin"
+        }
+      ]
+    }
+  ]
+}

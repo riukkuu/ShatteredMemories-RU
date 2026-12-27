@@ -1,0 +1,922 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Silent Hill: Shattered Memories",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Ваш PAL-диск Silent Hill: Shattered Memories (Wii, SHLPA4): образ диска или извлечённый раздел Data Partition.",
+      "help": "ISO, RVZ, WBFS, CISO, GCZ или WIA, либо папка с sys и files. Установка проверяет каждый файл и сохраняет свою копию (3,5 ГБ).",
+      "formats": [
+        {
+          "type": "folder"
+        },
+        {
+          "type": "file",
+          "extensions": [
+            "iso",
+            "rvz",
+            "wbfs",
+            "ciso",
+            "gcz",
+            "wia"
+          ]
+        }
+      ],
+      "check": {
+        "file": "sys/main.dol",
+        "ids": [
+          "SHLPA4"
+        ]
+      },
+      "dumps": [
+        {
+          "name": "Europe",
+          "size": 4699979776,
+          "crc32": "28b32771"
+        }
+      ]
+    },
+    {
+      "id": "textures",
+      "label": "Пак HD-текстур для версии Wii, сделанный для Dolphin",
+      "help": "Ваша копия пакета в виде .rar или распакованной папки. Она преобразуется для этого ПК; установке нужно 25 ГБ свободного места, около 8 ГБ останутся заняты.",
+      "role": "other",
+      "optional": true,
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "rar",
+            "zip",
+            "7z"
+          ]
+        },
+        {
+          "type": "folder"
+        }
+      ]
+    }
+  ],
+  "start": {
+    "program": [
+      "ShatteredMemories.exe"
+    ],
+    "args": [
+      "--play"
+    ],
+    "opens": "game"
+  },
+  "prepare": {
+    "program": [
+      "ShatteredMemories.exe"
+    ],
+    "args": [
+      "--prepare",
+      "--game={input:game}",
+      "--textures={input:textures}"
+    ],
+    "label": "Сборка игры из вашего диска",
+    "options": [
+      {
+        "id": "msvc",
+        "label": "Компилятор C++ от Microsoft",
+        "note": "Собирает игру. Если на этом ПК нет Visual Studio, она скачивается в папку игры (около 95 МБ). В Windows ничего не устанавливается.",
+        "os": [
+          "windows"
+        ],
+        "required": true,
+        "args": [
+          "--accept-msvc-license"
+        ],
+        "license": {
+          "name": "Microsoft Visual Studio Build Tools license terms",
+          "url": "https://go.microsoft.com/fwlink/?LinkId=2327714"
+        }
+      },
+      {
+        "id": "winsdk",
+        "label": "Windows SDK от Microsoft",
+        "note": "Идёт вместе с компилятором (около 35 МБ) и тоже только если его нет на этом ПК.",
+        "os": [
+          "windows"
+        ],
+        "required": true,
+        "args": [
+          "--accept-sdk-license"
+        ],
+        "license": {
+          "name": "Windows SDK license terms",
+          "url": "https://aka.ms/WinSDKLicenseURL"
+        }
+      },
+      {
+        "id": "dolphin",
+        "label": "Инструмент для дисков Dolphin",
+        "note": "Читает образ диска. Скачивается с dolphin-emu.org (20 МБ), если Dolphin не найден на этом ПК. Для распакованной папки не нужен.",
+        "os": [
+          "windows"
+        ],
+        "args": [
+          "--fetch-dolphin-tool"
+        ]
+      }
+    ],
+    "done": [
+      "{install}/build/release/shsm_game.exe",
+      "{install}/gamedata/ready.txt"
+    ],
+    "keeps_copy": true
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{data}/user/settings.ini"
+        }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "resolution",
+      "label": "Разрешение",
+      "help": "В каком разрешении рисуется игра. На Wii было 640×480; «Как экран» подстраивается под монитор, вплоть до 4K.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Как экран",
+          "set": {
+            "video/resolution": "auto"
+          }
+        },
+        {
+          "label": "Wii (480 строк)",
+          "set": {
+            "video/resolution": "native"
+          }
+        },
+        {
+          "label": "720p",
+          "set": {
+            "video/resolution": "720p"
+          }
+        },
+        {
+          "label": "1080p",
+          "set": {
+            "video/resolution": "1080p"
+          }
+        },
+        {
+          "label": "1440p",
+          "set": {
+            "video/resolution": "1440p"
+          }
+        },
+        {
+          "label": "4K",
+          "set": {
+            "video/resolution": "4k"
+          }
+        }
+      ],
+      "defaults": {
+        "video/resolution": "auto"
+      }
+    },
+    {
+      "id": "fps",
+      "label": "Частота кадров",
+      "help": "Игра отсчитывает время сама, поэтому частота выше 60 делает картинку плавнее, но не быстрее.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "60",
+          "set": {
+            "video/fps": "60"
+          }
+        },
+        {
+          "label": "75",
+          "set": {
+            "video/fps": "75"
+          }
+        },
+        {
+          "label": "90",
+          "set": {
+            "video/fps": "90"
+          }
+        },
+        {
+          "label": "120",
+          "set": {
+            "video/fps": "120"
+          }
+        },
+        {
+          "label": "144",
+          "set": {
+            "video/fps": "144"
+          }
+        },
+        {
+          "label": "165",
+          "set": {
+            "video/fps": "165"
+          }
+        },
+        {
+          "label": "240",
+          "set": {
+            "video/fps": "240"
+          }
+        }
+      ],
+      "defaults": {
+        "video/fps": "60"
+      }
+    },
+    {
+      "id": "fullscreen",
+      "label": "Полный экран",
+      "help": "Игра занимает весь экран без рамки. Режим Big Picture всегда запускается в полноэкранном режиме.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Вкл.",
+          "set": {
+            "video/fullscreen": "1"
+          }
+        },
+        {
+          "label": "Выкл.",
+          "set": {
+            "video/fullscreen": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "video/fullscreen": "1"
+      }
+    },
+    {
+      "id": "smaa",
+      "label": "Сглаживание краёв",
+      "help": "Убирает «ступеньки» на краях предметов (SMAA). F3 переключает во время игры.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Выкл.",
+          "set": {
+            "video/smaa": "0"
+          }
+        },
+        {
+          "label": "Вкл.",
+          "set": {
+            "video/smaa": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "video/smaa": "0"
+      }
+    },
+    {
+      "id": "aniso",
+      "label": "Фильтрация текстур",
+      "help": "Сохраняет чёткость полов и стен, когда смотришь вдоль них. «Оригинал» — как на Wii.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Оригинал",
+          "set": {
+            "video/aniso": "0"
+          }
+        },
+        {
+          "label": "4x",
+          "set": {
+            "video/aniso": "4"
+          }
+        },
+        {
+          "label": "8x",
+          "set": {
+            "video/aniso": "8"
+          }
+        },
+        {
+          "label": "16x",
+          "set": {
+            "video/aniso": "16"
+          }
+        }
+      ],
+      "defaults": {
+        "video/aniso": "0"
+      }
+    },
+    {
+      "id": "hd_textures",
+      "label": "HD-текстуры",
+      "help": "Берёт текстуры из вашего HD-пака. Если пака нет, ничего не меняется.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Вкл.",
+          "set": {
+            "video/hd_textures": "1"
+          }
+        },
+        {
+          "label": "Выкл.",
+          "set": {
+            "video/hd_textures": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "video/hd_textures": "1"
+      }
+    },
+    {
+      "id": "sharpen",
+      "label": "Чёткое масштабирование",
+      "help": "Более резкая фильтрация, когда картинка растягивается на весь экран. F4 переключает во время игры.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Выкл.",
+          "set": {
+            "video/sharpen": "0"
+          }
+        },
+        {
+          "label": "Вкл.",
+          "set": {
+            "video/sharpen": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "video/sharpen": "0"
+      }
+    },
+    {
+      "id": "sound",
+      "label": "Звук",
+      "help": "«Выкл.» полностью отключает звук и освобождает звуковое устройство.",
+      "group": "Sound",
+      "choices": [
+        {
+          "label": "Вкл.",
+          "set": {
+            "sound/mute": "0"
+          }
+        },
+        {
+          "label": "Выкл.",
+          "set": {
+            "sound/mute": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "sound/mute": "0"
+      }
+    },
+    {
+      "id": "sound-delay",
+      "label": "Задержка звука в катсценах",
+      "help": "В катсценах картинка ждёт звук на задержку, которую измерила Windows. Увеличьте, если губы двигаются слишком рано, уменьшите, если слишком поздно.",
+      "group": "Sound",
+      "choices": [
+        {
+          "label": "на 200 мс меньше",
+          "set": {
+            "sound/delay": "-200"
+          }
+        },
+        {
+          "label": "на 150 мс меньше",
+          "set": {
+            "sound/delay": "-150"
+          }
+        },
+        {
+          "label": "на 100 мс меньше",
+          "set": {
+            "sound/delay": "-100"
+          }
+        },
+        {
+          "label": "на 50 мс меньше",
+          "set": {
+            "sound/delay": "-50"
+          }
+        },
+        {
+          "label": "Как измерено",
+          "set": {
+            "sound/delay": "0"
+          }
+        },
+        {
+          "label": "на 50 мс больше",
+          "set": {
+            "sound/delay": "50"
+          }
+        },
+        {
+          "label": "на 100 мс больше",
+          "set": {
+            "sound/delay": "100"
+          }
+        },
+        {
+          "label": "на 150 мс больше",
+          "set": {
+            "sound/delay": "150"
+          }
+        },
+        {
+          "label": "на 200 мс больше",
+          "set": {
+            "sound/delay": "200"
+          }
+        },
+        {
+          "label": "на 300 мс больше",
+          "set": {
+            "sound/delay": "300"
+          }
+        },
+        {
+          "label": "на 500 мс больше",
+          "set": {
+            "sound/delay": "500"
+          }
+        }
+      ],
+      "defaults": {
+        "sound/delay": "0"
+      }
+    },
+    {
+      "id": "prompts",
+      "label": "Кнопки на подсказках",
+      "help": "В подсказках игры рисуются ваши клавиши и кнопки геймпада — или кнопки Wii Remote, как на диске.",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Моё управление",
+          "set": {
+            "controls/prompts": "1"
+          }
+        },
+        {
+          "label": "Wii Remote",
+          "set": {
+            "controls/prompts": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "controls/prompts": "1"
+      }
+    },
+    {
+      "id": "prompts_device",
+      "label": "Значки кнопок",
+      "help": "Какие значки показывать в подсказках. «Авто» выбирает по последнему использованному устройству.",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Авто",
+          "set": {
+            "controls/prompts_device": "auto"
+          }
+        },
+        {
+          "label": "Клавиатура и мышь",
+          "set": {
+            "controls/prompts_device": "keyboard"
+          }
+        },
+        {
+          "label": "Xbox",
+          "set": {
+            "controls/prompts_device": "xbox"
+          }
+        },
+        {
+          "label": "PlayStation",
+          "set": {
+            "controls/prompts_device": "playstation"
+          }
+        }
+      ],
+      "defaults": {
+        "controls/prompts_device": "auto"
+      },
+      "when": {
+        "controls/prompts": "1"
+      }
+    },
+    {
+      "id": "mouse_sensitivity",
+      "label": "Чувствительность мыши",
+      "help": "Насколько быстро курсор и фонарик следуют за мышью.",
+      "group": "Controls",
+      "slider": {
+        "key": "controls/mouse_sensitivity",
+        "min": 0.25,
+        "max": 4,
+        "step": 0.05,
+        "format": "%.2f"
+      },
+      "defaults": {
+        "controls/mouse_sensitivity": "1.00"
+      }
+    },
+    {
+      "id": "stick_sensitivity",
+      "label": "Чувствительность стика",
+      "help": "Насколько быстро курсор и фонарик следуют за правым стиком.",
+      "group": "Controls",
+      "slider": {
+        "key": "controls/stick_sensitivity",
+        "min": 0.25,
+        "max": 4,
+        "step": 0.05,
+        "format": "%.2f"
+      },
+      "defaults": {
+        "controls/stick_sensitivity": "1.00"
+      }
+    },
+    {
+      "id": "invert_y",
+      "label": "Инвертировать вверх/вниз",
+      "help": "Движение вверх опускает взгляд вниз.",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Выкл.",
+          "set": {
+            "controls/invert_y": "0"
+          }
+        },
+        {
+          "label": "Вкл.",
+          "set": {
+            "controls/invert_y": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "controls/invert_y": "0"
+      }
+    },
+    {
+      "id": "rumble",
+      "label": "Вибрация",
+      "help": "Вибрация геймпадов Xbox и PlayStation.",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Вкл.",
+          "set": {
+            "controls/rumble": "1"
+          }
+        },
+        {
+          "label": "Выкл.",
+          "set": {
+            "controls/rumble": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "controls/rumble": "1"
+      }
+    },
+    {
+      "id": "keys",
+      "label": "Клавиатура и мышь",
+      "help": "Одно действие на одно управление: сначала снимите его со старого действия. Только сброс преграды может делить управление.",
+      "group": "Controls",
+      "bindings": {
+        "separator": "|",
+        "max": 2,
+        "actions": [
+          {
+            "label": "Идти вперёд",
+            "key": "keys/forward"
+          },
+          {
+            "label": "Идти назад",
+            "key": "keys/backward"
+          },
+          {
+            "label": "Идти влево",
+            "key": "keys/left"
+          },
+          {
+            "label": "Идти вправо",
+            "key": "keys/right"
+          },
+          {
+            "label": "Действие: открыть, забраться, ответить, выбрать",
+            "key": "keys/action"
+          },
+          {
+            "label": "Приблизить (удерживать)",
+            "key": "keys/zoom"
+          },
+          {
+            "label": "Схватить и перемещать (удерживать)",
+            "key": "keys/grab"
+          },
+          {
+            "label": "Бежать (удерживать)",
+            "key": "keys/run"
+          },
+          {
+            "label": "Фонарик вкл. / выкл.",
+            "key": "keys/flashlight"
+          },
+          {
+            "label": "Зажечь / бросить фонарь",
+            "key": "keys/flare"
+          },
+          {
+            "label": "Телефон; назад в меню",
+            "key": "keys/phone"
+          },
+          {
+            "label": "Пауза",
+            "key": "keys/pause"
+          },
+          {
+            "label": "Оглянуться",
+            "key": "keys/glance"
+          },
+          {
+            "label": "Телефон: набор номера",
+            "key": "keys/dial"
+          },
+          {
+            "label": "Телефон: карта (GPS)",
+            "key": "keys/gps"
+          },
+          {
+            "label": "Телефон: камера",
+            "key": "keys/camera"
+          },
+          {
+            "label": "Стряхнуть: сбросить преграду, вырваться",
+            "key": "keys/shake"
+          },
+          {
+            "label": "Уронить преграду слева",
+            "key": "keys/pull_left"
+          },
+          {
+            "label": "Уронить преграду справа",
+            "key": "keys/pull_right"
+          },
+          {
+            "label": "Сбросить влево",
+            "key": "keys/swing_left"
+          },
+          {
+            "label": "Сбросить вправо",
+            "key": "keys/swing_right"
+          },
+          {
+            "label": "Сбросить вперёд",
+            "key": "keys/swing_push"
+          },
+          {
+            "label": "Сбросить назад",
+            "key": "keys/swing_pull"
+          },
+          {
+            "label": "Повернуть диск или предмет влево",
+            "key": "keys/twist_left"
+          },
+          {
+            "label": "Повернуть диск или предмет вправо",
+            "key": "keys/twist_right"
+          },
+          {
+            "label": "Удалить профиль",
+            "key": "keys/button2"
+          }
+        ],
+        "names": {
+          "Return": "Enter",
+          "Escape": "Esc",
+          "Up": "UpArrow",
+          "Down": "DownArrow",
+          "Left": "LeftArrow",
+          "Right": "RightArrow",
+          "Mouse Left": "Mouse1",
+          "Mouse Right": "Mouse2",
+          "Mouse Middle": "Mouse3",
+          "Mouse 4": "Mouse4",
+          "Mouse 5": "Mouse5"
+        }
+      },
+      "defaults": {
+        "keys/forward": "W",
+        "keys/backward": "S",
+        "keys/left": "A",
+        "keys/right": "D",
+        "keys/action": "Mouse1|E",
+        "keys/zoom": "Mouse2",
+        "keys/grab": "Mouse3|G",
+        "keys/run": "Shift",
+        "keys/flashlight": "F",
+        "keys/flare": "Q",
+        "keys/phone": "Tab|Backspace",
+        "keys/pause": "Esc",
+        "keys/glance": "C",
+        "keys/dial": "T",
+        "keys/gps": "M",
+        "keys/camera": "V",
+        "keys/shake": "Space",
+        "keys/pull_left": "Q",
+        "keys/pull_right": "E",
+        "keys/swing_left": "LeftArrow",
+        "keys/swing_right": "RightArrow",
+        "keys/swing_push": "UpArrow",
+        "keys/swing_pull": "DownArrow",
+        "keys/twist_left": "Z",
+        "keys/twist_right": "X",
+        "keys/button2": "Delete"
+      }
+    },
+    {
+      "id": "pad",
+      "label": "Геймпад",
+      "help": "Кнопки по названиям Xbox. Стики отвечают за ходьбу, обзор, сброс и повороты.",
+      "group": "Controls",
+      "bindings": {
+        "separator": "|",
+        "max": 2,
+        "actions": [
+          {
+            "label": "Действие: открыть, забраться, ответить, выбрать",
+            "key": "pad/action",
+            "pad": true
+          },
+          {
+            "label": "Приблизить (удерживать)",
+            "key": "pad/zoom",
+            "pad": true
+          },
+          {
+            "label": "Схватить и перемещать (удерживать)",
+            "key": "pad/grab",
+            "pad": true
+          },
+          {
+            "label": "Бежать (удерживать)",
+            "key": "pad/run",
+            "pad": true
+          },
+          {
+            "label": "Фонарик вкл. / выкл.",
+            "key": "pad/flashlight",
+            "pad": true
+          },
+          {
+            "label": "Зажечь / бросить фонарь",
+            "key": "pad/flare",
+            "pad": true
+          },
+          {
+            "label": "Телефон; назад в меню",
+            "key": "pad/phone",
+            "pad": true
+          },
+          {
+            "label": "Пауза",
+            "key": "pad/pause",
+            "pad": true
+          },
+          {
+            "label": "Оглянуться",
+            "key": "pad/glance",
+            "pad": true
+          },
+          {
+            "label": "Телефон: набор номера",
+            "key": "pad/dial",
+            "pad": true
+          },
+          {
+            "label": "Телефон: карта (GPS)",
+            "key": "pad/gps",
+            "pad": true
+          },
+          {
+            "label": "Телефон: камера",
+            "key": "pad/camera",
+            "pad": true
+          },
+          {
+            "label": "Стряхнуть: сбросить преграду, вырваться",
+            "key": "pad/shake",
+            "pad": true
+          },
+          {
+            "label": "Уронить преграду слева",
+            "key": "pad/pull_left",
+            "pad": true
+          },
+          {
+            "label": "Уронить преграду справа",
+            "key": "pad/pull_right",
+            "pad": true
+          },
+          {
+            "label": "Удалить профиль",
+            "key": "pad/button2",
+            "pad": true
+          }
+        ]
+      },
+      "defaults": {
+        "pad/action": "A",
+        "pad/zoom": "LT",
+        "pad/grab": "RB",
+        "pad/run": "RT",
+        "pad/flashlight": "X",
+        "pad/flare": "Y",
+        "pad/phone": "B",
+        "pad/pause": "Start",
+        "pad/glance": "Down",
+        "pad/dial": "Up",
+        "pad/gps": "Left",
+        "pad/camera": "Right",
+        "pad/shake": "RS",
+        "pad/pull_left": "LB",
+        "pad/pull_right": "RB",
+        "pad/button2": "Back"
+      }
+    }
+  ],
+  "saves": [
+    "{data}/user/nand/title/00010000/53484c50/data"
+  ],
+  "folders": {
+    "game": [
+      {
+        "path": "{install}/gamedata"
+      }
+    ],
+    "logs": [
+      {
+        "path": "{data}/user/logs"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "logs",
+      "label": "Открыть папку журналов",
+      "help": "Журнал игры за последние пять запусков.",
+      "open": "logs"
+    }
+  ],
+  "exit_codes": {
+    "20": "Игра ещё не собрана на этом ПК. Нажмите «Настроить» на её странице.",
+    "21": "Windows не смогла запустить программу игры. Возможно, её удалил антивирус: настройте игру заново."
+  },
+  "system": {
+    "windows": {
+      "version": "10",
+      "graphics": {
+        "vulkan": "1.3"
+      }
+    },
+    "minimum": {
+      "os": "Windows 10 или 11, 64-битная",
+      "cpu": "Процессор с AVX2 и FMA",
+      "cpu_features": [
+        "avx2"
+      ],
+      "gpu": "Видеокарта с Vulkan 1.3",
+      "storage": "Около 8 ГБ"
+    },
+    "notes": "Игра собирается на вашем ПК. Установка скачивает нужный компилятор (130 МБ), если Visual Studio не установлена, и инструмент Dolphin для дисков (20 МБ), если Dolphin не найден. Только для Windows: через Proton установка не работает."
+  }
+}

@@ -1,0 +1,33 @@
+# Status
+
+26 December 2026, version 0.1.13.
+
+## Checked
+
+- Start, intro, menus, profile, the first therapy scene and form, the opening films, the first playable street with
+  flashlight, walking and looking.
+- 4K at 60 to 120 pictures a second in those places ([PERFORMANCE.md](PERFORMANCE.md)); game speed is the same at 60 and 120.
+- The pointer reaches the same points at 60, 120 and 240 pictures a second, at 240 also in 4K.
+- Swings, shakes and turns arrive as motions the game's own rules accept.
+- Pursuers let go when pushed the right way (sticks, W A S D), in the first building yard; also when they catch
+  Harry on a fence (sticks, keys, mouse, the shake button).
+- Obstacles come down with the button for their side (LB / RB, Q / E), in a school corridor.
+- The phone's camera shows its picture.
+- Ten idle minutes at the title: no lost remote, and the title's movie plays.
+- HD textures from a player's Dolphin pack: in the pawn shop and the frozen railway yard with the same frame times as
+  without them, and in 24 recorded frames, which are unchanged without a pack.
+- Set-up from a disc image and from an extracted folder, through the program and as RecompLauncher calls it.
+- Set-up from an ISO and an RVZ without Dolphin in reach; its disc tool downloaded from dolphin-emu.org, through RecompLauncher.
+- Set-up with the compiler downloaded from Microsoft, on a PC whose Visual Studio and Vulkan SDK were left unused: the game
+  has the same machine code as one built with Visual Studio.
+
+## Not checked yet
+
+- The set-up on a PC that never had Visual Studio.
+- The set-up from WBFS, CISO, GCZ and WIA images.
+- Most of the game after the first street, and whole chases from start to end.
+- The direction of dials.
+- Controllers in the hand (buttons, vibration), and the sound by ear.
+- The phone's sounds through the PC's speakers.
+- HD textures beyond those places, and over a long session.
+- Ray tracing.
