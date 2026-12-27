@@ -53,17 +53,16 @@ Settings, saves and logs are in `userdata\` beside the program ([docs/LAUNCHER.m
 
 ## Russian localization
 
-The game's text is translated by **Metallist** (translation and font; used and distributed with his permission). The
-repository holds only the patch, not the game's files: two compressed Russian string tables for `files\data.arc` and
-the compressed `FontEUR` payload for `sys\main.dol`, at the same offsets and sizes as on the PAL disc. The set-up applies
-it automatically after extracting your disc; by hand:
+The game's text is translated by **Metallist** (translation and font). The repository holds only the patch, not the
+game's files: two compressed Russian string tables for `files\data.arc` and the compressed `FontEUR` payload for
+`sys\main.dol`, at the same offsets and sizes as on the PAL disc. The set-up applies it automatically after extracting
+your disc; by hand:
 
 ```
 powershell -ExecutionPolicy Bypass -File tools\localize.ps1 -Dir gamedata\extracted\DATA
 ```
 
-Details: [localization/ru/README.md](localization/ru/README.md). The right to the translation and font stays with their
-author: they are not relicensed under GPL-3.0 and are included with his permission.
+Details: [localization/ru/README.md](localization/ru/README.md).
 
 ## State
 
@@ -80,6 +79,6 @@ The documentation comes from the original project and is in English:
 
 The fork as a whole is under the GNU General Public License v3.0 ([LICENSE](LICENSE)). The original project
 (VictorMarcinschi/ShatteredMemories) and the code taken from it are MIT-licensed ([LICENSE-MIT](LICENSE-MIT)). The
-game's Russian translation and font (`localization/ru`) are the work of Metallist, used and distributed with his
-permission. The game, its name and its content belong to their owners; this project is not affiliated with them.
+game's Russian translation and font (`localization/ru`) are the work of Metallist. The game, its name and its content
+belong to their owners; this project is not affiliated with them.
 Tools used: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -52,7 +52,7 @@ Silent Hill: Shattered Memories — психологический хоррор:
 
 ## Русская локализация
 
-Текст игры переведён на русский **Metallist** (перевод и шрифт; используются и распространяются с его разрешения). В
+Текст игры переведён на русский **Metallist** (перевод и шрифт). В
 репозитории лежит только патч, без файлов игры: две сжатые таблицы русских строк для `files\data.arc` и сжатый шрифт
 `FontEUR` для `sys\main.dol`, по тем же смещениям и размерам, что и на PAL-диске. Установка применяет его сама после
 распаковки вашего диска; вручную:
@@ -61,8 +61,7 @@ Silent Hill: Shattered Memories — психологический хоррор:
 powershell -ExecutionPolicy Bypass -File tools\localize.ps1 -Dir gamedata\extracted\DATA
 ```
 
-Подробности: [localization/ru/README.md](localization/ru/README.md). Права на перевод и шрифт остаются за их автором:
-под GPL-3.0 они не перелицензируются, патч включён с его разрешения.
+Подробности: [localization/ru/README.md](localization/ru/README.md).
 
 ## Состояние
 
@@ -79,6 +78,6 @@ powershell -ExecutionPolicy Bypass -File tools\localize.ps1 -Dir gamedata\extrac
 
 Форк в целом распространяется под GNU General Public License v3.0 ([LICENSE](LICENSE)). Оригинальный проект
 (VictorMarcinschi/ShatteredMemories) и взятый из него код — под MIT ([LICENSE-MIT](LICENSE-MIT)). Русский перевод игры и
-шрифт (`localization/ru`) — работа Metallist, используются и распространяются с его разрешения. Игра, её название и
+шрифт (`localization/ru`) — работа Metallist. Игра, её название и
 содержимое принадлежат их правообладателям; проект с ними не связан. Использованные инструменты:
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
