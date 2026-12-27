@@ -1,5 +1,7 @@
 # Silent Hill: Shattered Memories, native for Windows
 
+[Русская версия](README.ru.md)
+
 **Play the Wii version of Silent Hill: Shattered Memories as a native Windows game, in up to 4K at 60 fps and more.**
 
 Silent Hill: Shattered Memories is a psychological horror game: Harry Mason searches a frozen town for his missing
@@ -31,26 +33,18 @@ the hints in the game show the buttons you use.
 
 **No game files are included.** You need your own disc.
 
-## Русская локализация
+## Russian localization (this fork)
 
-Это форк проекта [VictorMarcinschi/ShatteredMemories](https://github.com/VictorMarcinschi/ShatteredMemories) (исходный код
-под MIT; этот форк распространяется под GPL-3.0): оригинальный рекомпилятор и его описание — там, здесь добавлены
-русский интерфейс и патч локализации.
-
-Текст игры переведён на русский локализацией **Metallist** (перевод и шрифт; используется и распространяется с его
-разрешения). В репозитории лежит только сам патч — русские строки и шрифт (`localization\ru`, около 240 КБ), без
-файлов игры. Установка применяет его сама после распаковки вашего PAL-диска (`tools\localize.ps1`); вручную:
-
-```
-powershell -ExecutionPolicy Bypass -File tools\localize.ps1 -Dir gamedata\extracted\DATA
-```
-
-Интерфейс лаунчера, настройки и подсказки управления тоже переведены на русский.
+This is a Russian fork of [VictorMarcinschi/ShatteredMemories](https://github.com/VictorMarcinschi/ShatteredMemories):
+the launcher, settings and control hints are translated into Russian, and the game's text and font are replaced by
+**Metallist**'s Russian localization through a small patch (`localization\ru`, about 240 KB, no game files) that the
+set-up applies to your own PAL files. The full description is in [README.ru.md](README.ru.md) and
+[localization/ru/README.md](localization/ru/README.md).
 
 ## How to play
 
-1. Start `ShatteredMemories.exe`, choose Set Up and select your disc image (ISO, RVZ, WBFS, CISO, GCZ or WIA), or the
-   folder of its extracted Data Partition.
+1. Start `ShatteredMemories.exe`, open the «Установка» (Set Up) page and select your disc image (ISO, RVZ, WBFS, CISO,
+   GCZ or WIA), or the folder of its extracted Data Partition.
 2. Wait a few minutes: the game is compiled once on your PC. What is missing there is downloaded into the game's folder:
    Microsoft's compiler and Windows SDK (130 MB), once you have accepted their licences, and
    [Dolphin](https://dolphin-emu.org/)'s disc tool (20 MB) to read a disc image. Nothing is installed in Windows.
