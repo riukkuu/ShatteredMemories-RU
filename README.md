@@ -14,14 +14,19 @@ sound, saves and modern controls takes the console's place.
 
 ## What this fork adds
 
-- **Russian launcher**: the menu, all 15 settings with their descriptions, the controls and set-up pages, hints and
-  dialogs are translated into Russian.
+- **Russian or English launcher, with one switch**: the **RU | EN** button at the top right (or the **L** key) changes
+  the language of the menus, all 16 settings with their descriptions, the controls and set-up pages, hints and dialogs —
+  and with them the game's own text and font. The choice is kept in `settings.ini` (`[launcher] language=ru|en`) and
+  passed to the game at start.
 - **Russian localization of the game** by **Metallist** (translated text and a Cyrillic font), shipped as a small patch
   `localization\ru` (~240 KB, strings and font only, no game files). The set-up applies it to your own PAL files; it can
-  also be applied by hand with `tools\localize.ps1`.
-- **Russian in-game text added by the port**: the F1 controls help, the hints that name the stick, and the
-  «Выйти на рабочий стол» (Quit to Desktop) line in the pause menu.
-- `recomplauncher.json` translated into Russian.
+  also be applied by hand with `tools\localize.ps1`. English is the original text and font of the PAL disc: the game
+  splices the needed bytes into its files in memory as it reads them, so the language switches instantly both ways.
+- **FPS counter**: the "FPS Counter" setting in the launcher, or **F10** while playing; the frame rate is drawn in the
+  top-left corner of the picture.
+- **The port's own text in both languages**: the F1 controls help, the in-game stick hints and the
+  «Выйти на рабочий стол» / "Quit to Desktop" line in the pause menu.
+- `recomplauncher.json` translated into Russian, with the language and FPS counter settings added.
 - Licence: GPL-3.0 for the fork, MIT for the code taken from the original project ([LICENSE-MIT](LICENSE-MIT)).
 
 ## Screenshots
@@ -34,6 +39,10 @@ sound, saves and modern controls takes the console's place.
 <tr>
 <td><img src="screenshots/game_title.jpg" alt="Game title screen: «НАЧАТЬ ИГРУ»"></td>
 <td><img src="screenshots/game_menu.jpg" alt="In-game main menu in Russian: «Играть», «Настройки», «Выйти на рабочий стол»"></td>
+</tr>
+<tr>
+<td><img src="screenshots/launcher_home_en.jpg" alt="Launcher main menu in English (the same RU | EN toggle)"></td>
+<td><img src="screenshots/launcher_settings_en.jpg" alt="Launcher settings in English: FPS counter and the other 15 settings"></td>
 </tr>
 </table>
 

@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "core/log.h"
+#include "core/notice.h"
 #include "gpu/post.h"
 #include "gpu/renderer.h"
 #include "gpu/notice_vk.h"
@@ -314,6 +315,7 @@ void present(const Slot& src, bool cpu) {
   }
   controls_record(p.cmd, dst, p.fmt, (W - dw) / 2, (H - dh) / 2, dw, dh, p.readable);  // F2 (input/controls_overlay.h)
   notice_record(p.cmd, dst, p.fmt, (W - dw) / 2, (H - dh) / 2, dw, dh);  // "Saved" etc. (core/notice.h)
+  fps_record(p.cmd, dst, p.fmt, (W - dw) / 2, (H - dh) / 2, dw, dh);  // FPS counter (core/notice.h)
   img_barrier(dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_PIPELINE_STAGE_2_TRANSFER_BIT,
               VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_NONE, 0);
   PCHECK(submit_wait(p.acq, p.done[idx]));
@@ -377,6 +379,7 @@ void present_thread() {
       LARGE_INTEGER t0, t1, f;
       QueryPerformanceCounter(&t0);
       present(use, cpu);
+      fps_frame();  // the FPS counter counts the frames that reach the screen
       QueryPerformanceCounter(&t1);
       QueryPerformanceFrequency(&f);
       p.present_ms += double(t1.QuadPart - t0.QuadPart) * 1000.0 / double(f.QuadPart);

@@ -11,47 +11,82 @@ namespace fs = std::filesystem;
 
 namespace shsm::settings {
 
+namespace {
+bool g_en = false;
+}
+
+bool english() { return g_en; }
+void set_language(const std::string& lang) { g_en = lang == "en" || lang == "EN" || lang == "English" || lang == "english"; }
+const char* tr(const char* ru, const char* en) { return g_en ? en : ru; }
+const char* label(const Setting& s) { return g_en ? s.label_en : s.label; }
+const char* help(const Setting& s) { return g_en ? s.help_en : s.help; }
+const char* choice_label(const Choice& c) { return g_en ? c.label_en : c.label; }
+
 const std::vector<Setting>& table() {
-  static const std::vector<Choice> kOnOff = {{"1", "Вкл.", "1"}, {"0", "Выкл.", "0"}};
+  static const std::vector<Choice> kOnOff = {{"1", "Вкл.", "On", "1"}, {"0", "Выкл.", "Off", "0"}};
   static const std::vector<Setting> t = {
-      {"video", "resolution", "SHSM_RES_SCALE", "Разрешение",
-       "В каком разрешении рисуется игра. На Wii было 640×480; «Как экран» подстраивается под монитор, вплоть до 4K.", "auto",
-       {{"auto", "Как экран", "auto"}, {"native", "Wii (480 строк)", "1"}, {"720p", "720p", "720p"}, {"1080p", "1080p", "1080p"},
-        {"1440p", "1440p", "1440p"}, {"4k", "4K", "4k"}}},
-      {"video", "fps", "SHSM_FPS", "Частота кадров",
-       "Игра отсчитывает время сама, поэтому частота выше 60 делает картинку плавнее, но не быстрее.", "60",
-       {{"60", "60", "60"}, {"75", "75", "75"}, {"90", "90", "90"}, {"120", "120", "120"}, {"144", "144", "144"}, {"165", "165", "165"},
-        {"240", "240", "240"}}},
-      {"video", "fullscreen", "SHSM_FULLSCREEN", "Полный экран", "Игра занимает весь экран без рамки. F11 или Alt+Enter переключают во время игры.",
-       "1", kOnOff},
-      {"video", "smaa", "SHSM_SMAA", "Сглаживание краёв", "Убирает «ступеньки» на краях предметов (SMAA). F3 переключает во время игры.", "0", kOnOff},
-      {"video", "aniso", "SHSM_ANISO", "Фильтрация текстур",
-       "Сохраняет чёткость полов и стен, когда смотришь вдоль них. «Оригинал» — как на Wii.", "0",
-       {{"0", "Оригинал", "0"}, {"4", "4x", "4"}, {"8", "8x", "8"}, {"16", "16x", "16"}}},
-      {"video", "hd_textures", "SHSM_HD_TEXTURES", "HD-текстуры",
-       "Берёт текстуры из вашего HD-пака. Если пака нет, ничего не меняется.", "1", kOnOff},
-      {"video", "sharpen", "SHSM_SHARPEN", "Чёткое масштабирование",
-       "Более резкая фильтрация, когда картинка растягивается на весь экран. F4 переключает во время игры.", "0",
-       {{"0", "Выкл.", "0"}, {"1", "Вкл.", "30"}}},
-      {"sound", "mute", "SHSM_MUTE", "Звук", "«Выкл.» полностью отключает звук и освобождает звуковое устройство.", "0", {{"0", "Вкл.", ""}, {"1", "Выкл.", "1"}}},
-      {"sound", "delay", "SHSM_SOUND_DELAY", "Задержка звука в катсценах",
-       "В катсценах картинка ждёт звук на задержку, которую измерила Windows. Увеличьте, если губы двигаются слишком рано, уменьшите, если слишком поздно.", "0",
-       {{"-200", "на 200 мс меньше", "-200"}, {"-150", "на 150 мс меньше", "-150"}, {"-100", "на 100 мс меньше", "-100"},
-        {"-50", "на 50 мс меньше", "-50"}, {"0", "Как измерено", "0"}, {"50", "на 50 мс больше", "50"},
-        {"100", "на 100 мс больше", "100"}, {"150", "на 150 мс больше", "150"}, {"200", "на 200 мс больше", "200"},
-        {"300", "на 300 мс больше", "300"}, {"500", "на 500 мс больше", "500"}}},
-      {"controls", "prompts", "SHSM_PROMPTS", "Кнопки на подсказках",
-       "В подсказках игры рисуются ваши клавиши и кнопки геймпада — или кнопки Wii Remote, как на диске.", "1",
-       {{"1", "Моё управление", "1"}, {"0", "Wii Remote", "0"}}},
-      {"controls", "prompts_device", "SHSM_PROMPTS_DEVICE", "Значки кнопок", "Какие значки показывать в подсказках. «Авто» выбирает по последнему использованному устройству.", "auto",
-       {{"auto", "Авто", ""}, {"keyboard", "Клавиатура и мышь", "keyboard"}, {"xbox", "Xbox", "xbox"},
-        {"playstation", "PlayStation", "playstation"}}},
-      {"controls", "mouse_sensitivity", "SHSM_MOUSE_SENS", "Чувствительность мыши", "Насколько быстро курсор и фонарик следуют за мышью.",
-       "1.00", {}, 0.25f, 4.0f, 0.05f},
-      {"controls", "stick_sensitivity", "SHSM_STICK_SENS", "Чувствительность стика", "Насколько быстро курсор и фонарик следуют за правым стиком.",
-       "1.00", {}, 0.25f, 4.0f, 0.05f},
-      {"controls", "invert_y", "SHSM_INVERT_Y", "Инвертировать вверх/вниз", "Движение вверх опускает взгляд вниз.", "0", {{"0", "Выкл.", "0"}, {"1", "Вкл.", "1"}}},
-      {"controls", "rumble", "SHSM_RUMBLE", "Вибрация", "Вибрация геймпадов Xbox и PlayStation.", "1", kOnOff},
+      {"video", "resolution", "SHSM_RES_SCALE", "Разрешение", "Resolution",
+       "В каком разрешении рисуется игра. На Wii было 640×480; «Как экран» подстраивается под монитор, вплоть до 4K.",
+       "What the game is drawn at. The Wii drew 640 x 480; Match Display follows your monitor, up to 4K.", "auto",
+       {{"auto", "Как экран", "Match Display", "auto"}, {"native", "Wii (480 строк)", "Wii (480 lines)", "1"},
+        {"720p", "720p", "720p", "720p"}, {"1080p", "1080p", "1080p", "1080p"}, {"1440p", "1440p", "1440p", "1440p"},
+        {"4k", "4K", "4K", "4k"}}},
+      {"video", "fps", "SHSM_FPS", "Частота кадров", "Frame Rate",
+       "Игра отсчитывает время сама, поэтому частота выше 60 делает картинку плавнее, но не быстрее.",
+       "The game measures time itself, so a higher rate is smoother and not faster. The Wii's is 60.", "60",
+       {{"60", "60", "60", "60"}, {"75", "75", "75", "75"}, {"90", "90", "90", "90"}, {"120", "120", "120", "120"},
+        {"144", "144", "144", "144"}, {"165", "165", "165", "165"}, {"240", "240", "240", "240"}}},
+      {"video", "fullscreen", "SHSM_FULLSCREEN", "Полный экран", "Fullscreen",
+       "Игра занимает весь экран без рамки. F11 или Alt+Enter переключают во время игры.",
+       "Fills the screen without a border. F11 or Alt+Enter switches while you play.", "1", kOnOff},
+      {"video", "smaa", "SHSM_SMAA", "Сглаживание краёв", "Edge Smoothing",
+       "Убирает «ступеньки» на краях предметов (SMAA). F3 переключает во время игры.",
+       "Smooths jagged edges in the picture (SMAA). F3 switches it while you play.", "0", kOnOff},
+      {"video", "aniso", "SHSM_ANISO", "Фильтрация текстур", "Texture Filtering",
+       "Сохраняет чёткость полов и стен, когда смотришь вдоль них. «Оригинал» — как на Wii.",
+       "Keeps floors and walls sharp where you look along them. The Wii's own filtering is Original.", "0",
+       {{"0", "Оригинал", "Original", "0"}, {"4", "4x", "4x", "4"}, {"8", "8x", "8x", "8"}, {"16", "16x", "16x", "16"}}},
+      {"video", "hd_textures", "SHSM_HD_TEXTURES", "HD-текстуры", "HD Textures",
+       "Берёт текстуры из вашего HD-пака. Если пака нет, ничего не меняется.",
+       "Draws the textures of your own HD texture pack. Without one it changes nothing.", "1", kOnOff},
+      {"video", "sharpen", "SHSM_SHARPEN", "Чёткое масштабирование", "Sharper Scaling",
+       "Более резкая фильтрация, когда картинка растягивается на весь экран. F4 переключает во время игры.",
+       "A sharper filter where the drawn picture and your screen differ in size. F4 switches it while you play.", "0",
+       {{"0", "Выкл.", "Off", "0"}, {"1", "Вкл.", "On", "30"}}},
+      {"video", "show_fps", "SHSM_SHOW_FPS", "Счётчик FPS", "FPS Counter",
+       "Показывает частоту кадров в левом верхнем углу экрана. F10 переключает во время игры.",
+       "Shows the frame rate in the top-left corner of the screen. F10 switches it while you play.", "0", kOnOff},
+      {"sound", "mute", "SHSM_MUTE", "Звук", "Sound",
+       "«Выкл.» полностью отключает звук и освобождает звуковое устройство.",
+       "Off closes the sound device altogether.", "0", {{"0", "Вкл.", "On", ""}, {"1", "Выкл.", "Off", "1"}}},
+      {"sound", "delay", "SHSM_SOUND_DELAY", "Задержка звука в катсценах", "Cutscene Sound Delay",
+       "В катсценах картинка ждёт звук на задержку, которую измерила Windows. Увеличьте, если губы двигаются слишком рано, уменьшите, если слишком поздно.",
+       "Cutscenes wait for the delay Windows measures for your device. More if lips move too early, less if they move too late.", "0",
+       {{"-200", "на 200 мс меньше", "200 ms less", "-200"}, {"-150", "на 150 мс меньше", "150 ms less", "-150"},
+        {"-100", "на 100 мс меньше", "100 ms less", "-100"}, {"-50", "на 50 мс меньше", "50 ms less", "-50"},
+        {"0", "Как измерено", "As measured", "0"}, {"50", "на 50 мс больше", "50 ms more", "50"},
+        {"100", "на 100 мс больше", "100 ms more", "100"}, {"150", "на 150 мс больше", "150 ms more", "150"},
+        {"200", "на 200 мс больше", "200 ms more", "200"}, {"300", "на 300 мс больше", "300 ms more", "300"},
+        {"500", "на 500 мс больше", "500 ms more", "500"}}},
+      {"controls", "prompts", "SHSM_PROMPTS", "Кнопки на подсказках", "Button Pictures",
+       "В подсказках игры рисуются ваши клавиши и кнопки геймпада — или кнопки Wii Remote, как на диске.",
+       "The game's hints show your keys or your controller's buttons, or the Wii Remote's as on the disc.", "1",
+       {{"1", "Моё управление", "My Controls", "1"}, {"0", "Wii Remote", "Wii Remote", "0"}}},
+      {"controls", "prompts_device", "SHSM_PROMPTS_DEVICE", "Значки кнопок", "Pictures For",
+       "Какие значки показывать в подсказках. «Авто» выбирает по последнему использованному устройству.",
+       "Which button pictures the hints show. Automatic follows whatever you used last.", "auto",
+       {{"auto", "Авто", "Automatic", ""}, {"keyboard", "Клавиатура и мышь", "Keyboard and Mouse", "keyboard"},
+        {"xbox", "Xbox", "Xbox", "xbox"}, {"playstation", "PlayStation", "PlayStation", "playstation"}}},
+      {"controls", "mouse_sensitivity", "SHSM_MOUSE_SENS", "Чувствительность мыши", "Mouse Sensitivity",
+       "Насколько быстро курсор и фонарик следуют за мышью.",
+       "How far the pointer and the flashlight move with the mouse.", "1.00", {}, 0.25f, 4.0f, 0.05f},
+      {"controls", "stick_sensitivity", "SHSM_STICK_SENS", "Чувствительность стика", "Stick Sensitivity",
+       "Насколько быстро курсор и фонарик следуют за правым стиком.",
+       "How fast the right stick moves the pointer and the flashlight.", "1.00", {}, 0.25f, 4.0f, 0.05f},
+      {"controls", "invert_y", "SHSM_INVERT_Y", "Инвертировать вверх/вниз", "Invert Up and Down",
+       "Движение вверх опускает взгляд вниз.", "Moving up looks down.", "0", {{"0", "Выкл.", "Off", "0"}, {"1", "Вкл.", "On", "1"}}},
+      {"controls", "rumble", "SHSM_RUMBLE", "Вибрация", "Rumble",
+       "Вибрация геймпадов Xbox и PlayStation.", "Vibration on Xbox and PlayStation controllers.", "1", kOnOff},
   };
   return t;
 }
@@ -95,19 +130,20 @@ bool save(const std::string& path, const Values& v, std::string* err) {
   fs::create_directories(p.parent_path(), ec);
   {
     std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-    f << "; Настройки Silent Hill: Shattered Memories. Этот файл пишет лаунчер; его можно править вручную.\r\n";
+    f << (g_en ? "; Silent Hill: Shattered Memories settings. The launcher writes this file; you can edit it by hand.\r\n"
+               : "; Настройки Silent Hill: Shattered Memories. Этот файл пишет лаунчер; его можно править вручную.\r\n");
     for (const auto& [sec, kv] : v) {
       f << "\r\n[" << sec << "]\r\n";
       for (const auto& [k, x] : kv) f << k << "=" << x << "\r\n";
     }
     f.flush();
     if (!f) {
-      if (err) *err = "cannot write " + path;
+      if (err) *err = (g_en ? "cannot write " : "не удалось записать ") + path;
       return false;
     }
   }
   fs::rename(tmp, p, ec);
-  if (ec && err) *err = "cannot write " + path + ": " + ec.message();
+  if (ec && err) *err = (g_en ? "cannot write " : "не удалось записать ") + path + ": " + ec.message();
   return !ec;
 }
 
@@ -168,6 +204,13 @@ std::string apply(const std::string& user_dir) {
     _putenv_s(k.c_str(), x.c_str());
     line += " " + k + "=" + x;
   }
+  // Language: SHSM_LANG wins (test runs), else [launcher] language, else Russian.
+  std::string lang = "ru";
+  if (auto s = v.find("launcher"); s != v.end())
+    if (auto k = s->second.find("language"); k != s->second.end()) lang = k->second;
+  if (const char* e = std::getenv("SHSM_LANG"); e && *e) lang = e;
+  set_language(lang);
+  line += " language=" + std::string(english() ? "en" : "ru");
   for (const std::string& n : notes) line += "; ignored: " + n;
   return line;
 }
@@ -194,7 +237,8 @@ int selftest(const std::string& dir) {
     return std::string("-");
   };
   check(notes.empty() && get("SHSM_RES_SCALE") == "4k" && get("SHSM_FPS") == "120" && get("SHSM_MOUSE_SENS") == "1.50" &&
-            get("SHSM_KEYS") == "run=Shift|Mouse4" && get("SHSM_MUTE") == "-" && get("SHSM_FULLSCREEN") == "1",
+            get("SHSM_KEYS") == "run=Shift|Mouse4" && get("SHSM_MUTE") == "-" && get("SHSM_FULLSCREEN") == "1" &&
+            get("SHSM_SHOW_FPS") == "0",
         "values become variables, defaults fill the rest");
   v["video"]["fps"] = "9000";
   v["controls"]["mouse_sensitivity"] = "fast";

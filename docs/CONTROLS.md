@@ -29,7 +29,7 @@ All of it can be changed on the Controls page of the menu. The game's own hints 
 | Turn and tip a memento | Mouse | Left or right stick | Left or right stick |
 | Delete a profile | Delete | Back | Create |
 
-On the PC side: F1 help, F2 release the mouse, F11 or Alt+Enter fullscreen, F12 capture a frame for a bug report,
+On the PC side: F1 help, F2 release the mouse, F10 FPS counter, F11 or Alt+Enter fullscreen, F12 capture a frame for a bug report,
 Alt+F4 quit. The game's main menu has Quit to Desktop. On a controller, holding Start + Back (Options + Create) for two seconds quits.
 
 While an obstacle can be pulled down, Q does not light a flare and RB does not grab; E still opens and climbs. The press may

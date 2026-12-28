@@ -11,6 +11,10 @@ namespace shsm::gpu {
 // run of outline / text pixels from a solid-colour staging row, so no box and no shader.
 void notice_record(VkCommandBuffer cmd, VkImage dst, VkFormat fmt, int px, int py, int pw, int ph);
 
+// Records the FPS counter (SHSM_SHOW_FPS=1, core/notice.h), if on, in the top-left corner of the
+// same picture, with the same solid-colour staging buffer.
+void fps_record(VkCommandBuffer cmd, VkImage dst, VkFormat fmt, int px, int py, int pw, int ph);
+
 // Records the controls overlay (F2, input/controls_overlay.h), if shown, in the middle of the same
 // picture, 80 % opaque: the picture under the panel is copied to a device buffer, blended with the
 // panel there by a compute pass (shaders/overlay_blend.comp) and copied back. readable: dst has

@@ -7,6 +7,9 @@ zips, and only the parts with the needed files are fetched. Every file is checke
 Only call it when the player has accepted Microsoft's licences.
 #>
 $ToolchainList = Join-Path $PSScriptRoot 'toolchain.txt'
+if (-not (Get-Command T -ErrorAction SilentlyContinue)) {
+    function T([string]$ru, [string]$en) { if ($env:SHSM_LANG -eq 'en') { $en } else { $ru } }
+}
 
 function Test-Toolchain([string]$Folder) {
     $stamp = Join-Path $Folder 'complete.txt'
@@ -22,13 +25,13 @@ function Read-Part([string]$Url, [long]$From, [int]$Count) {
         $request.Timeout = $request.ReadWriteTimeout = 60000
         $request.AddRange($From, $From + $Count - 1)
         $response = $request.GetResponse()
-        if ([int]$response.StatusCode -ne 206) { throw 'сервер прислал файл целиком' }
+        if ([int]$response.StatusCode -ne 206) { throw (T 'сервер прислал файл целиком' 'the server sent the whole file') }
         $data = New-Object byte[] $Count
         $stream = $response.GetResponseStream()
         $have = 0
         while ($have -lt $Count) {
             $n = $stream.Read($data, $have, $Count - $have)
-            if ($n -le 0) { throw 'соединение оборвалось раньше времени' }
+            if ($n -le 0) { throw (T 'соединение оборвалось раньше времени' 'the connection ended too early') }
             $have += $n
         }
         return , $data
@@ -61,11 +64,11 @@ function Get-Toolchain([string]$Folder, [scriptblock]$Report) {
     }
     foreach ($p in $parts) { $total += $p.end - $p.at }
     $free = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($Folder)).AvailableFreeSpace
-    if ($free -lt 1GB) { throw 'Для компилятора нужно 1 ГБ свободного места на диске.' }
+    if ($free -lt 1GB) { throw (T 'Для компилятора нужно 1 ГБ свободного места на диске.' 'The compiler needs 1 GB of free disk space.') }
     $sha = [Security.Cryptography.SHA256]::Create()
     $done = 0L
     foreach ($p in $parts) {
-        & $Report ($done / $total) ('Загрузка компилятора от Microsoft: {0:0} из {1:0} МБ' -f ($done / 1e6), ($total / 1e6))
+        & $Report ($done / $total) (T ('Загрузка компилятора от Microsoft: {0:0} из {1:0} МБ' -f ($done / 1e6), ($total / 1e6)) ('Downloading Microsoft''s compiler: {0:0} of {1:0} MB' -f ($done / 1e6), ($total / 1e6)))
         # what an interrupted set-up already fetched stays
         $missing = $false
         foreach ($f in $p.files) {
@@ -82,10 +85,10 @@ function Get-Toolchain([string]$Folder, [scriptblock]$Report) {
                 $data = Read-Part $p.url $p.at ([int]($p.end - $p.at))
                 if ($data) { break }
             }
-            if (-not $data) { throw "Не удалось скачать компилятор от Microsoft ($script:ToolchainError). Проверьте подключение к интернету и снова нажмите «Установить» — загрузка продолжится с того места, где остановилась." }
+            if (-not $data) { throw (T "Не удалось скачать компилятор от Microsoft ($script:ToolchainError). Проверьте подключение к интернету и снова нажмите «Установить» — загрузка продолжится с того места, где остановилась." "Could not download Microsofts compiler ($script:ToolchainError). Check the internet connection, then press Set Up again: the download continues where it stopped.") }
             foreach ($f in $p.files) {
                 $o = [int]([long]$f[0] - $p.at)
-                if ([BitConverter]::ToUInt32($data, $o) -ne 0x04034b50) { throw "Пакет Microsoft изменился: $($f[6]) теперь не там, где был. Более новая версия игры может знать новое расположение; также подойдёт установленная Visual Studio." }
+                if ([BitConverter]::ToUInt32($data, $o) -ne 0x04034b50) { throw (T "Пакет Microsoft изменился: $($f[6]) теперь не там, где был. Более новая версия игры может знать новое расположение; также подойдёт установленная Visual Studio." "Microsofts package has changed: $($f[6]) is no longer where it was. A newer version of the game may know the new place; an installed Visual Studio works too.") }
                 $o += 30 + [BitConverter]::ToUInt16($data, $o + 26) + [BitConverter]::ToUInt16($data, $o + 28)
                 $full = New-Object byte[] ([int]$f[3])
                 $in = New-Object IO.MemoryStream $data, $o, ([int]$f[2])
@@ -97,7 +100,7 @@ function Get-Toolchain([string]$Folder, [scriptblock]$Report) {
                     $have += $n
                 }
                 $in.Dispose()
-                if ([BitConverter]::ToString($sha.ComputeHash($full)).Replace('-', '') -ne $f[5]) { throw "Файл $($f[6]) пришёл с сервера Microsoft повреждённым. Нажмите «Установить» ещё раз." }
+                if ([BitConverter]::ToString($sha.ComputeHash($full)).Replace('-', '') -ne $f[5]) { throw (T "Файл $($f[6]) пришёл с сервера Microsoft повреждённым. Нажмите «Установить» ещё раз." "$($f[6]) came from Microsofts server damaged. Press Set Up again.") }
                 $to = Join-Path $Folder $f[6]
                 [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($to))
                 [IO.File]::WriteAllBytes($to, $full)
@@ -123,25 +126,25 @@ function Get-DolphinTool([string]$Folder, [string]$CMake, [scriptblock]$Report) 
     [void][IO.Directory]::CreateDirectory($Folder)
     $all = New-Object byte[] $r.size
     for ($at = 0; $at -lt $r.size; $at += 4MB) {
-        & $Report ($at / $r.size) ("Загрузка инструмента Dolphin: {0:0} из {1:0} МБ" -f ($at / 1e6), ($r.size / 1e6))
+        & $Report ($at / $r.size) (T ('Загрузка инструмента Dolphin: {0:0} из {1:0} МБ' -f ($at / 1e6), ($r.size / 1e6)) ('Downloading Dolphin''s disc tool: {0:0} of {1:0} MB' -f ($at / 1e6), ($r.size / 1e6)))
         $data = $null
         foreach ($wait in 0, 2, 5, 15) {
             if ($wait) { Start-Sleep -Seconds $wait }
             $data = Read-Part $r.url $at ([int][Math]::Min(4MB, $r.size - $at))
             if ($data) { break }
         }
-        if (-not $data) { throw "Не удалось скачать инструмент Dolphin с dolphin-emu.org ($script:ToolchainError)." }
+        if (-not $data) { throw (T "Не удалось скачать инструмент Dolphin с dolphin-emu.org ($script:ToolchainError)." "Could not download Dolphins disc tool from dolphin-emu.org ($script:ToolchainError).") }
         $data.CopyTo($all, $at)
     }
     $sha = [Security.Cryptography.SHA256]::Create()
-    if ([BitConverter]::ToString($sha.ComputeHash($all)).Replace('-', '') -ne $r.sha256) { throw "Инструмент Dolphin пришёл с dolphin-emu.org повреждённым." }
+    if ([BitConverter]::ToString($sha.ComputeHash($all)).Replace('-', '') -ne $r.sha256) { throw (T "Инструмент Dolphin пришёл с dolphin-emu.org повреждённым." "Dolphins disc tool came from dolphin-emu.org damaged.") }
     $tmp = Join-Path $Folder 'unpack'
     if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
     [void][IO.Directory]::CreateDirectory($tmp)
     [IO.File]::WriteAllBytes((Join-Path $tmp 'dolphin.7z'), $all)
     Push-Location -LiteralPath $tmp
     try { & $CMake -E tar xf dolphin.7z -- Dolphin-x64/DolphinTool.exe | Out-Null } finally { Pop-Location }
-    if (-not (Test-Path -LiteralPath "$tmp\Dolphin-x64\DolphinTool.exe")) { throw "Не удалось распаковать инструмент Dolphin." }
+    if (-not (Test-Path -LiteralPath "$tmp\Dolphin-x64\DolphinTool.exe")) { throw (T "Не удалось распаковать инструмент Dolphin." "Could not unpack Dolphins disc tool.") }
     Move-Item -LiteralPath "$tmp\Dolphin-x64\DolphinTool.exe" -Destination $exe
     Remove-Item -LiteralPath $tmp -Recurse -Force
     return $exe

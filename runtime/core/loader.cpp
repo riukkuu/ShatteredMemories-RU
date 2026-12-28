@@ -4,6 +4,7 @@
 #include <cstring>
 #include <vector>
 
+#include "core/localization.h"
 #include "cpu/guest.h"
 
 namespace shsm {
@@ -28,6 +29,7 @@ uint32_t load_dol(const std::string& path, std::string* err) {
     *err = "short read: " + path;
     return 0;
   }
+  loc::apply_dol(b);  // the chosen language's font (core/localization.h)
   uint32_t bss = be32(b, 0xD8), bss_size = be32(b, 0xDC);
   if (bss_size) std::memset(host(bss), 0, bss_size);
   for (int i = 0; i < 18; ++i) {

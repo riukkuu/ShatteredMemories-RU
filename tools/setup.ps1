@@ -23,8 +23,12 @@ not repeated.
 Output: "progress <0-1> <text>" lines, "wrong-input game <reason>" when the files are not the right game, the reason
 last when it stops. Exit codes: 0 done, 1 stopped, 2 a licence is not accepted.
 #>
-param([string]$Game = '', [string]$Textures = '', [int]$Jobs = 0, [switch]$AcceptMsvcLicense, [switch]$AcceptSdkLicense, [switch]$FetchDolphinTool)
+param([string]$Game = '', [string]$Textures = '', [int]$Jobs = 0, [string]$Lang = '', [switch]$AcceptMsvcLicense, [switch]$AcceptSdkLicense, [switch]$FetchDolphinTool)
 $ErrorActionPreference = 'Stop'
+# The player's language (settings.ini: [launcher] language, or -Lang ru|en from ShatteredMemories.exe): every line below
+# goes to the Set Up page or to RecompLauncher. toolchain.ps1 and localize.ps1 read SHSM_LANG too.
+if ($Lang) { $env:SHSM_LANG = $Lang }
+function T([string]$ru, [string]$en) { if ($env:SHSM_LANG -eq 'en') { $en } else { $ru } }
 try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch {}
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $Root
@@ -65,12 +69,12 @@ if (Test-Path -LiteralPath $LocPatch -PathType Leaf) {
 function Test-GameHash($f, [string]$sha) { ($sha -eq $f.sha) -or ($AltSha.ContainsKey($f.path) -and ($AltSha[$f.path] -contains $sha)) }
 function Apply-Localization([double]$at) {
     if (-not (Test-Path -LiteralPath $LocPatch -PathType Leaf)) { return }
-    Progress $at 'Русская локализация'
+    Progress $at (T 'Русская локализация' 'Russian localization')
     $ErrorActionPreference = 'Continue'
     $say = @(& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'localize.ps1') -Dir $Disc -Patch $LocPatch 2>&1 | ForEach-Object { "$_" })
     $code = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
-    if ($code) { Stop-Setup "Русская локализация не применилась: $($say -join ' ')" }
+    if ($code) { Stop-Setup (T "Русская локализация не применилась: $($say -join ' ')" "The Russian localization could not be applied: $($say -join ' ')") }
     foreach ($l in $say) { if ($l) { [Console]::Out.WriteLine($l) } }
 }
 
@@ -78,14 +82,17 @@ function Apply-Localization([double]$at) {
 $Tool = Join-Path $Root 'build\release\shsm_recomp.exe'
 $HdFile = Join-Path $Data 'hd_textures.bin'
 $HdStamp = Join-Path $Data 'hd_textures.stamp'  # which pack and tool the file was made from
-if ($Textures -and -not (Test-Path -LiteralPath $Textures)) { Wrong-Input "По пути $Textures ничего нет." 'textures' }
+if ($Textures -and -not (Test-Path -LiteralPath $Textures)) { Wrong-Input (T "По пути $Textures ничего нет." "There is nothing at $Textures.") 'textures' }
 # The pack's names are long: \\?\ lifts Windows' limit of 260 characters for a path.
 function Long-Path([string]$p) { if ($p.StartsWith('\\?\')) { $p } elseif ($p.StartsWith('\\')) { '\\?\UNC\' + $p.Substring(2) } else { '\\?\' + $p } }
 function Remove-Unpacked([string]$p) { if (Test-Path -LiteralPath $p) { [IO.Directory]::Delete((Long-Path $p), $true) } }
 function Test-Space($item) {
     $free = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($Data)).AvailableFreeSpace
     $need = if ($item.PSIsContainer) { 10GB } else { 25GB }
-    if ($free -lt $need) { Stop-Setup ('Для преобразования HD-текстур нужно {0:0} ГБ свободного места, а свободно {1:0} ГБ.' -f ($need / 1GB), ($free / 1GB)) }
+    if ($free -lt $need) {
+        Stop-Setup (T ('Для преобразования HD-текстур нужно {0:0} ГБ свободного места, а свободно {1:0} ГБ.' -f ($need / 1GB), ($free / 1GB)) `
+                         ('The HD textures need {0:0} GB free while they are converted; {1:0} GB are free.' -f ($need / 1GB), ($free / 1GB)))
+    }
 }
 # What the names tell, before anything is unpacked, downloaded or built. shsm_recomp looks into the files later.
 function Test-Textures {
@@ -98,7 +105,7 @@ function Test-Textures {
         $names = @(& "$env:SystemRoot\System32\tar.exe" -tf $item.FullName 2>$null)
         $code = $LASTEXITCODE
         $ErrorActionPreference = 'Stop'
-        if ($code) { Wrong-Input 'Windows не смогла прочитать этот архив. Распакуйте его сами и выберите папку или откажитесь от HD-текстур.' 'textures' }
+        if ($code) { Wrong-Input (T 'Windows не смогла прочитать этот архив. Распакуйте его сами и выберите папку или откажитесь от HD-текстур.' 'Windows could not read this archive. Unpack it yourself and choose the folder, or leave the HD textures out.') 'textures' }
     }
     $known = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     foreach ($l in [IO.File]::ReadAllLines((Join-Path $Config 'texture_hashes.txt'))) { if ($l[0] -ne '#') { [void]$known.Add($l) } }
@@ -110,11 +117,11 @@ function Test-Textures {
         if ([int]$Matches[2] -lt 4) { $plain++ } elseif ($known.Contains($Matches[1])) { $fits++ }
     }
     if (-not $named) {
-        if ($other) { Wrong-Input 'Файлы этого HD-пака — не .dds. Установка читает паки из .dds DXT5 (BC3), а не PNG.' 'textures' }
-        Wrong-Input "Это не HD-пак текстур для Dolphin: в нём нет файлов с именами tex1_... Паки для версий для PlayStation 2 и PSP не подходят." 'textures'
+        if ($other) { Wrong-Input (T 'Файлы этого HD-пака — не .dds. Установка читает паки из .dds DXT5 (BC3), а не PNG.' 'The files of this HD texture pack are not .dds files. The set-up reads packs of DXT5 (BC3) .dds files, not PNG.') 'textures' }
+        Wrong-Input (T "Это не HD-пак текстур для Dolphin: в нём нет файлов с именами tex1_... Паки для версий для PlayStation 2 и PSP не подходят." 'This is not an HD texture pack for Dolphin: no file in it is named tex1_... Packs for the PlayStation 2 or PSP version do not fit.') 'textures'
     }
-    if (-not $fits) { Wrong-Input 'Ни один файл этого HD-пака не относится к этой игре. Пак должен быть сделан для Wii-версии Silent Hill: Shattered Memories.' 'textures' }
-    [Console]::Out.WriteLine("текстуры: $fits из $named файлов подходят этому диску; $plain — зерно плёнки или шрифты, они остаются оригинальными")
+    if (-not $fits) { Wrong-Input (T 'Ни один файл этого HD-пака не относится к этой игре. Пак должен быть сделан для Wii-версии Silent Hill: Shattered Memories.' 'None of the files in this HD texture pack belongs to this game. It must be made for the Wii version of Silent Hill: Shattered Memories.') 'textures' }
+    [Console]::Out.WriteLine((T "текстуры: $fits из $named файлов подходят этому диску; $plain — зерно плёнки или шрифты, они остаются оригинальными" "textures: $fits of $named files fit this disc; $plain are film grain or fonts, which stay original"))
 }
 function Import-Textures([double]$at) {
     if (-not $Textures) { return }
@@ -127,7 +134,7 @@ function Import-Textures([double]$at) {
     $tmp = Join-Path $Data 'hd_tmp'  # ours: what a cancelled run left goes first
     Remove-Unpacked $tmp
     if (-not $item.PSIsContainer) {
-        Progress $at 'Распаковка HD-текстур'
+        Progress $at (T 'Распаковка HD-текстур' 'Unpacking the HD textures')
         New-Item -ItemType Directory -Force $tmp | Out-Null
         $ErrorActionPreference = 'Continue'
         & "$env:SystemRoot\System32\tar.exe" -xf $from -C $tmp 2>&1 | Out-Null  # Windows' own; it reads rar, zip and 7z
@@ -135,19 +142,19 @@ function Import-Textures([double]$at) {
         $ErrorActionPreference = 'Stop'
         if ($code) {
             Remove-Unpacked $tmp
-            Wrong-Input 'Windows не смогла распаковать этот архив. Распакуйте его сами и выберите папку или откажитесь от HD-текстур.' 'textures'
+            Wrong-Input (T 'Windows не смогла распаковать этот архив. Распакуйте его сами и выберите папку или откажитесь от HD-текстур.' 'Windows could not unpack this archive. Unpack it yourself and choose the folder, or leave the HD textures out.') 'textures'
         }
         $from = $tmp
     }
-    Progress $at 'Преобразование HD-текстур'
+    Progress $at (T 'Преобразование HD-текстур' 'Converting the HD textures')
     $new = "$HdFile.new"
     $ErrorActionPreference = 'Continue'
     $said = @(& $Tool textures (Long-Path $from) $new 2>&1 | ForEach-Object { "$_" })
     $code = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     Remove-Unpacked $tmp
-    if ($code -eq 3) { Wrong-Input "Этот HD-пак текстур нельзя использовать: $($said -join ' ')" 'textures' }
-    if ($code) { Stop-Setup "HD-текстуры не удалось преобразовать: $($said -join ' ')" }
+    if ($code -eq 3) { Wrong-Input (T "Этот HD-пак текстур нельзя использовать: $($said -join ' ')" "This HD texture pack cannot be used: $($said -join ' ')") 'textures' }
+    if ($code) { Stop-Setup (T "HD-текстуры не удалось преобразовать: $($said -join ' ')" "The HD textures could not be converted: $($said -join ' ')") }
     Move-Item -LiteralPath $new -Destination $HdFile -Force
     Set-Content -LiteralPath $HdStamp -Value $key -Encoding utf8
     [Console]::Out.WriteLine($said -join ' ')
@@ -161,7 +168,7 @@ if ($haveFiles -and (Test-Path -LiteralPath $Exe) -and (Test-Path -LiteralPath $
     (Get-Content -LiteralPath $Ready -TotalCount 1).Trim() -eq $Version) {
     Apply-Localization 0.5
     Import-Textures 0.5
-    Progress 1 'Уже собрано'
+    Progress 1 (T 'Уже собрано' 'Already built')
     exit 0
 }
 Remove-Item -LiteralPath $Ready -ErrorAction SilentlyContinue
@@ -169,12 +176,12 @@ if ($Textures -and -not (Test-Path -LiteralPath $HdFile)) { Test-Space (Get-Item
 
 # --- the disc image: what can be said about it before anything is downloaded ---
 function Test-DiscId([string]$id) {
-    if ($id -ne 'SHLPA4') { Wrong-Input "Это диск $id. Игре нужен PAL-диск Silent Hill: Shattered Memories, SHLPA4." }
+    if ($id -ne 'SHLPA4') { Wrong-Input (T "Это диск $id. Игре нужен PAL-диск Silent Hill: Shattered Memories, SHLPA4." "This is the disc $id. The game needs the PAL disc of Silent Hill: Shattered Memories, SHLPA4.") }
 }
-$byHand = 'Или извлеките диск сами: в Dolphin откройте Properties, Filesystem, щёлкните правой кнопкой по Data Partition и выберите Extract Entire Partition. Затем выберите эту папку.'
+$byHand = T 'Или извлеките диск сами: в Dolphin откройте Properties, Filesystem, щёлкните правой кнопкой по Data Partition и выберите Extract Entire Partition. Затем выберите эту папку.' 'Or extract the disc yourself: in Dolphin, Properties, Filesystem, right-click Data Partition, Extract Entire Partition. Then choose that folder.'
 $dolphin = $null
 if ($Game -and -not $haveFiles) {
-    if (-not (Test-Path -LiteralPath $Game)) { Wrong-Input "По пути $Game ничего нет." }
+    if (-not (Test-Path -LiteralPath $Game)) { Wrong-Input (T "По пути $Game ничего нет." "There is nothing at $Game.") }
     if (Test-Path -LiteralPath $Game -PathType Leaf) {
         # the disc's header is stored as it is in every format but GCZ: at 0 (ISO), 0x58 (WIA, RVZ), 0x200 (WBFS), 0x8000
         # (CISO), with the Wii's magic number 0x18 after its start (Dolphin's docs/WiaAndRvz.md, WiiBrew)
@@ -192,13 +199,13 @@ if ($Game -and -not $haveFiles) {
                 Select-Object -First 1
         }
         if (-not $dolphin -and -not $FetchDolphinTool) {
-            Stop-Setup "Образ диска читается инструментом Dolphin, а его нет на этом ПК. Включите его загрузку (20 МБ) и снова нажмите «Установить». $byHand"
+            Stop-Setup (T "Образ диска читается инструментом Dolphin, а его нет на этом ПК. Включите его загрузку (20 МБ) и снова нажмите «Установить». $byHand" "A disc image is read with Dolphin's disc tool, which is not on this PC. Turn on its download (20 MB), then press Set Up again. $byHand")
         }
     }
 }
 
 # --- 1. build tools ---
-Progress 0.01 'Проверка инструментов сборки'
+Progress 0.01 (T 'Проверка инструментов сборки' 'Checking the build tools')
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $vs = if (Test-Path -LiteralPath $vswhere) { & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath }
@@ -213,8 +220,10 @@ $cmake = "$vs\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
 if ((Test-Toolchain $Tools) -or -not $installed) {
     if (-not (Test-Toolchain $Tools)) {
         if (-not ($AcceptMsvcLicense -and $AcceptSdkLicense)) {
-            Stop-Setup ("Игра собирается на этом ПК компилятором C++ от Microsoft и Windows SDK. Примите их лицензии, чтобы скачать " +
-                        'их (130 МБ), и снова нажмите «Установить».') 2
+            Stop-Setup (T ("Игра собирается на этом ПК компилятором C++ от Microsoft и Windows SDK. Примите их лицензии, чтобы скачать " +
+                          'их (130 МБ), и снова нажмите «Установить».') `
+                         ("The game is compiled on this PC, with Microsoft's C++ compiler and Windows SDK. Accept their licences to download " +
+                          'them (130 MB), then press Set Up again.')) 2
         }
         try { Get-Toolchain $Tools { param($part, $text) Progress (0.01 + 0.07 * $part) $text } } catch { Stop-Setup $_.Exception.Message }
     }
@@ -226,41 +235,44 @@ if ((Test-Toolchain $Tools) -or -not $installed) {
 if ($Game -and -not $haveFiles) {
     New-Item -ItemType Directory -Force $Data | Out-Null
     $free = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($Data)).AvailableFreeSpace
-    if ($free -lt $total + 4GB) { Stop-Setup ('Для файлов игры и сборки нужно {0:0} ГБ свободного места, а свободно {1:0} ГБ.' -f (($total + 4GB) / 1GB), ($free / 1GB)) }
+    if ($free -lt $total + 4GB) {
+        Stop-Setup (T ('Для файлов игры и сборки нужно {0:0} ГБ свободного места, а свободно {1:0} ГБ.' -f (($total + 4GB) / 1GB), ($free / 1GB)) `
+                         ('The drive needs {0:0} GB free for the game files and the build; {1:0} GB are free.' -f (($total + 4GB) / 1GB), ($free / 1GB)))
+    }
     $src = $tmp = $null
     if (Test-Path -LiteralPath $Game -PathType Leaf) {
         # a disc image: Dolphin's own tool reads it, the one of this PC (checked above) or else the downloaded one
         if (-not $dolphin) {
             try { $dolphin = Get-DolphinTool (Join-Path $Tools 'dolphin') $cmake { param($part, $text) Progress (0.08 + 0.02 * $part) $text } }
-            catch { Stop-Setup "$($_.Exception.Message) Проверьте подключение к интернету и снова нажмите «Установить». $byHand" }
+            catch { Stop-Setup (T "$($_.Exception.Message) Проверьте подключение к интернету и снова нажмите «Установить». $byHand" "$($_.Exception.Message) Check the internet connection, then press Set Up again. $byHand") }
         }
         $m = & $dolphin header -i $Game | Select-String -Pattern '^Game ID:\s*(\S+)' | Select-Object -First 1
-        if (-not $m) { Wrong-Input "Инструмент Dolphin не может прочитать этот файл как образ диска. Возможно, он повреждён или недокачан." }
+        if (-not $m) { Wrong-Input (T "Инструмент Dolphin не может прочитать этот файл как образ диска. Возможно, он повреждён или недокачан." "Dolphin's disc tool cannot read this file as a disc image. It may be damaged or cut short.") }
         Test-DiscId $m.Matches[0].Groups[1].Value
-        Progress 0.10 'Извлечение диска. Это может занять несколько минут'
+        Progress 0.10 (T 'Извлечение диска. Это может занять несколько минут' 'Extracting the disc. This can take a few minutes')
         $tmp = Join-Path $Data 'extract_tmp'  # ours: what a cancelled run left goes first
         if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
         & $dolphin extract -i $Game -o $tmp -p DATA -q | Out-Null
-        if ($LASTEXITCODE) { Wrong-Input "Инструмент Dolphin не смог извлечь этот образ диска (код $LASTEXITCODE). Возможно, он повреждён." }
+        if ($LASTEXITCODE) { Wrong-Input (T "Инструмент Dolphin не смог извлечь этот образ диска (код $LASTEXITCODE). Возможно, он повреждён." "Dolphin's disc tool could not extract this disc image (code $LASTEXITCODE). It may be damaged.") }
         $src = $tmp
     } else { $src = (Resolve-Path -LiteralPath $Game).ProviderPath }
     # the folder with sys\main.dol: this one, DATA below it, or its parent (sys or files was chosen)
     $dir = @($src, (Join-Path $src 'DATA'), (Split-Path -Parent $src)) |
         Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $_ 'sys\main.dol')) } | Select-Object -First 1
-    if (-not $dir) { Wrong-Input 'В этой папке нет sys\main.dol. Выберите извлечённый раздел Data Partition — папку, в которой есть "sys" и "files".' }
+    if (-not $dir) { Wrong-Input (T 'В этой папке нет sys\main.dol. Выберите извлечённый раздел Data Partition — папку, в которой есть "sys" и "files".' 'This folder has no sys\main.dol. Choose the extracted Data Partition: the folder that holds "sys" and "files".') }
     $boot = Join-Path $dir 'sys\boot.bin'
     if (Test-Path -LiteralPath $boot) {
         $id = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($boot), 0, 6)
-        if ($id -ne 'SHLPA4') { Wrong-Input "Это $id. Игре нужен PAL-диск Silent Hill: Shattered Memories, SHLPA4." }
+        if ($id -ne 'SHLPA4') { Wrong-Input (T "Это $id. Игре нужен PAL-диск Silent Hill: Shattered Memories, SHLPA4." "This is $id. The game needs the PAL disc of Silent Hill: Shattered Memories, SHLPA4.") }
     }
-    if (-not (Test-GameHash $dol (Sha1 (Join-Path $dir 'sys\main.dol')))) { Wrong-Input 'sys\main.dol не от PAL-диска (SHLPA4) или был изменён.' }
+    if (-not (Test-GameHash $dol (Sha1 (Join-Path $dir 'sys\main.dol')))) { Wrong-Input (T 'sys\main.dol не от PAL-диска (SHLPA4) или был изменён.' 'sys\main.dol is not the one of the PAL disc (SHLPA4), or it was changed.') }
     foreach ($f in $want) {
         $i = Get-Item -LiteralPath (Join-Path $dir $f.path) -ErrorAction SilentlyContinue
-        if (-not $i -or $i.Length -ne $f.size) { Wrong-Input "Файла $($f.path) нет или он недокачан. Извлеките весь раздел Data Partition заново." }
+        if (-not $i -or $i.Length -ne $f.size) { Wrong-Input (T "Файла $($f.path) нет или он недокачан. Извлеките весь раздел Data Partition заново." "$($f.path) is missing or cut short. Extract the whole Data Partition again.") }
     }
     $done = 0.0
     foreach ($f in $want) {
-        Progress (0.12 + 0.08 * [Math]::Round($done / $total, 2)) $(if ($tmp) { 'Проверка файлов игры' } else { 'Копирование файлов игры' })
+        Progress (0.12 + 0.08 * [Math]::Round($done / $total, 2)) $(if ($tmp) { T 'Проверка файлов игры' 'Checking the game files' } else { T 'Копирование файлов игры' 'Copying the game files' })
         $to = Join-Path $Disc $f.path
         $have = Get-Item -LiteralPath $to -ErrorAction SilentlyContinue
         $haveOk = $have -and $have.Length -eq $f.size -and (Test-GameHash $f (Sha1 $to))
@@ -269,14 +281,14 @@ if ($Game -and -not $haveFiles) {
             # what was extracted here is moved: no second copy of 3.5 GB
             if ($tmp) { Move-Item -LiteralPath (Join-Path $dir $f.path) -Destination $to -Force }
             else { Copy-Item -LiteralPath (Join-Path $dir $f.path) -Destination $to -Force }
-            if (-not (Test-GameHash $f (Sha1 $to))) { Wrong-Input "Файл $($f.path) отличается от файла с PAL-диска: дамп или извлечение повреждены." }
+            if (-not (Test-GameHash $f (Sha1 $to))) { Wrong-Input (T "Файл $($f.path) отличается от файла с PAL-диска: дамп или извлечение повреждены." "$($f.path) differs from the PAL disc's: the dump or the extraction is damaged.") }
         }
         $done += $f.size
     }
     if (Test-Path -LiteralPath (Join-Path $Data 'extract_tmp')) { Remove-Item -LiteralPath (Join-Path $Data 'extract_tmp') -Recurse -Force }
     Set-Content -LiteralPath $Copied -Value $dol.sha -Encoding ascii
 } elseif (-not $haveFiles) {
-    Wrong-Input 'Файлов игры ещё нет. Выберите образ диска или извлечённый раздел Data Partition.'
+    Wrong-Input (T 'Файлов игры ещё нет. Выберите образ диска или извлечённый раздел Data Partition.' 'The game files are not here yet. Choose your disc image, or its extracted Data Partition.')
 }
 
 # --- the Russian localization: translated strings and font, on the player's own PAL files ---
@@ -288,7 +300,7 @@ if ($Jobs -le 0) {  # the translated files are large: 2 GB of memory per compile
     $Jobs = [int][Math]::Max(1, [Math]::Min([Environment]::ProcessorCount - 1, [Math]::Floor($mem / 2)))
 }
 $log = Join-Path $Data 'setup.log'
-Set-Content -LiteralPath $log -Value "установка $Version, потоков: $Jobs" -Encoding utf8
+Set-Content -LiteralPath $log -Value (T "установка $Version, потоков: $Jobs" "set-up of $Version, $Jobs jobs") -Encoding utf8
 function Build([string]$target, [double]$from, [double]$to, [string]$text) {
     Progress $from $text
     $ErrorActionPreference = 'Continue'
@@ -296,17 +308,17 @@ function Build([string]$target, [double]$from, [double]$to, [string]$text) {
         ForEach-Object {
             $l = "$_"
             Add-Content -LiteralPath $log -Value $l -Encoding utf8
-            if ($l -match '^\[(\d+)/(\d+)\]') { Progress ($from + ($to - $from) * [double]$Matches[1] / [double]$Matches[2]) "${text}: $($Matches[1]) из $($Matches[2])" }
+            if ($l -match '^\[(\d+)/(\d+)\]') { Progress ($from + ($to - $from) * [double]$Matches[1] / [double]$Matches[2]) "${text}: $($Matches[1])$(T ' из ' ' of ')$($Matches[2])" }
         }
     $code = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     if ($code) {
         $why = @(Select-String -LiteralPath $log -Pattern ': (fatal )?error|error:|LNK\d+' | Select-Object -Last 3 | ForEach-Object { $_.Line.Trim() }) -join "`n"
-        Stop-Setup "$why`nСборка остановлена. Полный журнал: $log"
+        Stop-Setup (T "$why`nСборка остановлена. Полный журнал: $log" "$why`nBuilding stopped. The full log is $log")
     }
 }
-Build 'shsm_recomp' 0.20 0.25 'Сборка рекомпилятора'
-Progress 0.25 'Трансляция кода игры'
+Build 'shsm_recomp' 0.20 0.25 (T 'Сборка рекомпилятора' 'Building the recompiler')
+Progress 0.25 (T 'Трансляция кода игры' 'Translating the game code')
 # the game's icon, from the disc's channel banner; without it the build takes the project's own
 $ErrorActionPreference = 'Continue'
 & (Join-Path $Root 'build\release\shsm_recomp.exe') icon (Join-Path $Disc 'files\opening.bnr') (Join-Path $Data 'icon.ico') 2>&1 | ForEach-Object { Add-Content -LiteralPath $log -Value "$_" -Encoding utf8 }
@@ -318,12 +330,12 @@ $key = "$(Sha1 $tool) $($dol.sha) $(Sha1 (Join-Path $Config 'analysis.txt')) $(S
 if (-not (Test-Path -LiteralPath $genStamp) -or (Get-Content -LiteralPath $genStamp -TotalCount 1) -ne $key) {
     if (Test-Path -LiteralPath $genStamp) { Remove-Item -LiteralPath $genStamp }
     & $tool generate (Join-Path $Disc 'sys\main.dol') (Join-Path $Config 'analysis.txt') (Join-Path $Config 'hle.txt') $gen | Add-Content -LiteralPath $log -Encoding utf8
-    if ($LASTEXITCODE) { Stop-Setup "Трансляция кода игры остановлена (код $LASTEXITCODE). Полный журнал: $log" }
+    if ($LASTEXITCODE) { Stop-Setup (T "Трансляция кода игры остановлена (код $LASTEXITCODE). Полный журнал: $log" "Translating the game code stopped (code $LASTEXITCODE). The full log is $log") }
     Set-Content -LiteralPath $genStamp -Value $key -Encoding ascii
 }
 Import-Textures 0.28
-Build 'shsm_game' 0.30 0.99 'Компиляция игры'
-if (-not (Test-Path -LiteralPath $Exe)) { Stop-Setup "Сборка завершилась без $Exe. Полный журнал: $log" }
+Build 'shsm_game' 0.30 0.99 (T 'Компиляция игры' 'Compiling the game')
+if (-not (Test-Path -LiteralPath $Exe)) { Stop-Setup (T "Сборка завершилась без $Exe. Полный журнал: $log" "The build ended without $Exe. The full log is $log") }
 Set-Content -LiteralPath $Ready -Value $Version -Encoding ascii
-Progress 1 'Готово к игре'
+Progress 1 (T 'Готово к игре' 'Ready to play')
 exit 0

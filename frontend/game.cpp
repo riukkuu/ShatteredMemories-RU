@@ -3,10 +3,14 @@
 #include <shobjidl.h>
 
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <vector>
 
+#include "core/settings.h"
+
 namespace fs = std::filesystem;
+namespace st = shsm::settings;
 
 namespace fe {
 std::wstring wide(const std::string& s) {
@@ -65,10 +69,13 @@ bool launch_game(const Paths& p, const std::string& extra, Launch* out, std::str
   out->log = utf8((logs / L"game.log").wstring());
   std::wstring cmd = L"\"" + wide(p.game) + L"\" --gamedata \"" + wide(p.disc) + L"\" --user \"" + wide(p.user) + L"\" --log \"" +
                      wide(out->log) + L"\"" + wide(extra);
+  // The game speaks the launcher's language (its text and font, the hints, the F1 page); the child inherits this.
+  _putenv_s("SHSM_LANG", st::english() ? "en" : "ru");
   STARTUPINFOW si{sizeof si};
   PROCESS_INFORMATION pi{};
   if (!CreateProcessW(wide(p.game).c_str(), cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, wide(p.root).c_str(), &si, &pi)) {
-    *err = "Windows не смогла запустить " + p.game + " (ошибка " + std::to_string(GetLastError()) + ").";
+    *err = st::tr("Windows не смогла запустить ", "Windows could not start ") + p.game +
+           st::tr(" (ошибка ", " (error ") + std::to_string(GetLastError()) + ").";
     return false;
   }
   CloseHandle(pi.hThread);
@@ -90,7 +97,7 @@ std::string exit_reason(const Launch& l, DWORD code) {
   }
   char c[32];
   std::snprintf(c, sizeof c, code > 0xFFFF ? "0x%08lX" : "%lu", (unsigned long)code);
-  return (last.empty() ? std::string("код выхода ") + c : last) + ". Подробности: " + l.log;
+  return (last.empty() ? std::string(st::tr("код выхода ", "exit code ")) + c : last) + st::tr(". Подробности: ", ". Details: ") + l.log;
 }
 
 static bool pick(HWND owner, const char* title, const COMDLG_FILTERSPEC* types, std::string* out) {
@@ -120,11 +127,13 @@ static bool pick(HWND owner, const char* title, const COMDLG_FILTERSPEC* types, 
 }
 bool pick_folder(HWND owner, const char* title, std::string* out) { return pick(owner, title, nullptr, out); }
 bool pick_disc_image(HWND owner, const char* title, std::string* out) {
-  const COMDLG_FILTERSPEC types[2] = {{L"Образы дисков Wii", L"*.iso;*.rvz;*.wbfs;*.ciso;*.gcz;*.wia"}, {L"Все файлы", L"*.*"}};
+  const COMDLG_FILTERSPEC types[2] = {{st::english() ? L"Wii disc images" : L"Образы дисков Wii", L"*.iso;*.rvz;*.wbfs;*.ciso;*.gcz;*.wia"},
+                                      {st::english() ? L"All files" : L"Все файлы", L"*.*"}};
   return pick(owner, title, types, out);
 }
 bool pick_archive(HWND owner, const char* title, std::string* out) {
-  const COMDLG_FILTERSPEC types[2] = {{L"Архивы", L"*.rar;*.zip;*.7z"}, {L"Все файлы", L"*.*"}};
+  const COMDLG_FILTERSPEC types[2] = {{st::english() ? L"Archives" : L"Архивы", L"*.rar;*.zip;*.7z"},
+                                      {st::english() ? L"All files" : L"Все файлы", L"*.*"}};
   return pick(owner, title, types, out);
 }
 }  // namespace fe

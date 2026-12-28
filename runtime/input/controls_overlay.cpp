@@ -12,6 +12,7 @@
 
 #include "core/log.h"
 #include "core/png.h"
+#include "core/settings.h"
 #include "input/bindings.h"
 #include "input/input.h"
 #include "input/pads.h"
@@ -39,19 +40,24 @@ std::string inputs_of(int a, int page) {
   std::string r;
   for (int i = 0; i < 2; ++i) {
     std::string n = page == kDeviceKeyboard ? key_name(b.key[i]) : pad_name(b.pad[i], page - 1);
-    if (n == "Mouse1") n = "Левая кнопка";
-    else if (n == "Mouse2") n = "Правая кнопка";
-    else if (n == "Mouse3") n = "Средняя кнопка";
-    else if (n.size() > 5 && n.compare(n.size() - 5, 5, "Arrow") == 0) n = std::string("Стрелка ") + (n.compare(0, 4, "Left") == 0 ? "влево" : n.compare(0, 5, "Right") == 0 ? "вправо" : n.compare(0, 2, "Up") == 0 ? "вверх" : "вниз");
-    else if (page != kDeviceKeyboard && (b.pad[i] & (kPadUp | kPadDown | kPadLeft | kPadRight))) {
-      const std::string dir = n == "Up" ? "вверх" : n == "Down" ? "вниз" : n == "Left" ? "влево" : n == "Right" ? "вправо" : n;
-      n = "Крестовина " + dir;
-    }
-    else if (page != kDeviceKeyboard && (b.pad[i] & (kPadLS | kPadRS))) n += " (нажать стик)";
+    if (n == "Mouse1") n = settings::tr("Левая кнопка", "Left mouse");
+    else if (n == "Mouse2") n = settings::tr("Правая кнопка", "Right mouse");
+    else if (n == "Mouse3") n = settings::tr("Средняя кнопка", "Middle mouse");
+    else if (n.size() > 5 && n.compare(n.size() - 5, 5, "Arrow") == 0) {
+      const std::string base = n.substr(0, n.size() - 5);
+      n = settings::english() ? base + " arrow"
+                              : std::string("Стрелка ") + (base == "Left" ? "влево" : base == "Right" ? "вправо" : base == "Up" ? "вверх" : "вниз");
+    } else if (page != kDeviceKeyboard && (b.pad[i] & (kPadUp | kPadDown | kPadLeft | kPadRight))) {
+      if (settings::english()) n = "D-pad " + n;
+      else {
+        const std::string dir = n == "Up" ? "вверх" : n == "Down" ? "вниз" : n == "Left" ? "влево" : n == "Right" ? "вправо" : n;
+        n = "Крестовина " + dir;
+      }
+    } else if (page != kDeviceKeyboard && (b.pad[i] & (kPadLS | kPadRS))) n += settings::tr(" (нажать стик)", " (click stick)");
     if (n.empty()) continue;
     r += (r.empty() ? "" : ", ") + n;
   }
-  return r.empty() ? "не назначено" : r;
+  return r.empty() ? settings::tr("не назначено", "not bound") : r;
 }
 // Grabbing is A + B on the remote: its own button, or the two that are those.
 std::string grab_inputs(int page) {
@@ -67,56 +73,62 @@ std::string walk_keys() {
          key_name(binding(kActBackward).key[0]) + " " + key_name(binding(kActRight).key[0]);
 }
 std::vector<Row> playing_rows(int page) {
+  using settings::tr;
   std::vector<Row> r;
   const bool kb = page == kDeviceKeyboard;
   const std::string lb = pad_name(kPadLB, page == kDevicePlayStation);
   if (kb)
-    r.push_back({"Ходьба", walk_keys()});
+    r.push_back({tr("Ходьба", "Walk"), walk_keys()});
   else
-    r.push_back({"Ходьба", "Левый стик"});
-  r.push_back({"Осмотреться, направить фонарик, указать", kb ? "Мышь" : "Правый стик"});
-  for (int a = kActAction; a <= kActPullRight; ++a) r.push_back({action_info(a).label, a == kActGrab ? grab_inputs(page) : inputs_of(a, page)});
+    r.push_back({tr("Ходьба", "Walk"), tr("Левый стик", "Left stick")});
+  r.push_back({tr("Осмотреться, направить фонарик, указать", "Look, aim the flashlight, point"), kb ? tr("Мышь", "Mouse") : tr("Правый стик", "Right stick")});
+  for (int a = kActAction; a <= kActPullRight; ++a) r.push_back({action_label(a), a == kActGrab ? grab_inputs(page) : inputs_of(a, page)});
   if (kb) {
-    for (int a = kActSwingLeft; a < kActions; ++a) r.push_back({action_info(a).label, inputs_of(a, page)});
+    for (int a = kActSwingLeft; a < kActions; ++a) r.push_back({action_label(a), inputs_of(a, page)});
   } else {
-    r.push_back({"Сбросить преследователя", "Любой стик в сторону сброса"});
-    r.push_back({"Махнуть обеими руками", "Удерживать " + lb + " + правый стик"});
-    r.push_back({"Потянуть удерживаемое, повернуть диск", "Левый стик"});
-    r.push_back({"Повернуть удерживаемый предмет", "Удерживать " + std::string(pad_name(kPadRT, page == kDevicePlayStation)) + " + левый стик"});
-    r.push_back({action_info(kActButton2).label, inputs_of(kActButton2, page)});
+    r.push_back({tr("Сбросить преследователя", "Throw a pursuer off"), tr("Любой стик в сторону сброса", "Either stick, the way to throw")});
+    r.push_back({tr("Махнуть обеими руками", "Swing both hands"), tr("Удерживать ", "Hold ") + lb + tr(" + правый стик", " + right stick")});
+    r.push_back({tr("Потянуть удерживаемое, повернуть диск", "Pull what you hold, turn a dial"), tr("Левый стик", "Left stick")});
+    r.push_back({tr("Повернуть удерживаемый предмет", "Turn an object you hold"),
+                 tr("Удерживать ", "Hold ") + std::string(pad_name(kPadRT, page == kDevicePlayStation)) + tr(" + левый стик", " + left stick")});
+    r.push_back({action_label(kActButton2), inputs_of(kActButton2, page)});
   }
   return r;
 }
 std::vector<Row> pc_rows(int page) {
+  using settings::tr;
   if (page != kDeviceKeyboard) {
     const int style = page == kDevicePlayStation;
-    return {{"Показать / скрыть эту справку", pad_name(kPadLS, style) + " (нажать стик), F1"},
-            {"Выйти сразу", "Удерживать " + pad_name(kPadStart, style) + " + " + pad_name(kPadBack, style)},
-            {"Полный экран", "F11, Alt+Enter"},
-            {"Сглаживание вкл. / выкл. *", "F3"},
-            {"Чёткое масштабирование вкл. / выкл. *", "F4"}};
+    return {{tr("Показать / скрыть эту справку", "Show / hide this help"), pad_name(kPadLS, style) + tr(" (нажать стик), F1", " (click stick), F1")},
+            {tr("Выйти сразу", "Quit straight away"), tr("Удерживать ", "Hold ") + pad_name(kPadStart, style) + " + " + pad_name(kPadBack, style)},
+            {tr("Полный экран", "Fullscreen"), "F11, Alt+Enter"},
+            {tr("Сглаживание вкл. / выкл. *", "Edge smoothing on / off *"), "F3"},
+            {tr("Чёткое масштабирование вкл. / выкл. *", "Sharper scaling on / off *"), "F4"},
+            {tr("Счётчик FPS вкл. / выкл. *", "FPS counter on / off *"), "F10"}};
   }
-  return {{"Показать / скрыть эту справку", "F1"},
-          {"Освободить / захватить мышь", "F2"},
-          {"Полный экран", "F11, Alt+Enter"},
-          {"Сглаживание вкл. / выкл. *", "F3"},
-          {"Чёткое масштабирование вкл. / выкл. *", "F4"},
-          {"Снять кадр (для сообщений об ошибках)", "F12"},
-          {"Выйти сразу", "Alt+F4"}};
+  return {{tr("Показать / скрыть эту справку", "Show / hide this help"), "F1"},
+          {tr("Освободить / захватить мышь", "Release / capture the mouse"), "F2"},
+          {tr("Полный экран", "Fullscreen"), "F11, Alt+Enter"},
+          {tr("Сглаживание вкл. / выкл. *", "Edge smoothing on / off *"), "F3"},
+          {tr("Чёткое масштабирование вкл. / выкл. *", "Sharper scaling on / off *"), "F4"},
+          {tr("Счётчик FPS вкл. / выкл. *", "FPS counter on / off *"), "F10"},
+          {tr("Снять кадр (для сообщений об ошибках)", "Capture a frame (bug reports)"), "F12"},
+          {tr("Выйти сразу", "Quit straight away"), "Alt+F4"}};
 }
 // Hints for the moves the game asks for with pictures.
 std::vector<Row> hint_rows(int page) {
+  using settings::tr;
   const bool kb = page == kDeviceKeyboard;
-  return {{"Начать игру (A + B)", inputs_of(kActGrab, page)},
-          {"Кивать «да», качать «нет»", kb ? "Мышь вверх-вниз / влево-вправо" : "Правый стик вверх-вниз / вбок"},
-          {"Сбросить преследователя", kb ? walk_keys() + " или резкое движение мышью" : "Любой стик в сторону сброса"},
-          {"Вырваться на заборе", (kb ? "То же, или " : "Любое движение стика, или ") + inputs_of(kActShake, page)},
-          {"Повернуть диск", kb ? "Удерживать обе кнопки мыши, двигать влево / вправо" : "Не отпуская, левый стик вбок"},
-          {"Повернуть предмет в руке", kb ? "Колесо мыши" : "Не отпуская, " + std::string(pad_name(kPadRT, page == kDevicePlayStation)) + " + левый стик"},
-          {"Рассмотреть памятный предмет", kb ? "Мышь" : "Левый или правый стик"},
-          {"Меню телефона", kb ? "Стрелки" : "Крестовина"},
-          {"Быстрый поворот", kb ? "Бег + шаг назад" : "Бег + левый стик назад"},
-          {"Убрать телефон", "Удерживать " + inputs_of(kActPhone, page)}};
+  return {{tr("Начать игру (A + B)", "Start the game (A + B)"), inputs_of(kActGrab, page)},
+          {tr("Кивать «да», качать «нет»", "Nod for yes, shake for no"), kb ? tr("Мышь вверх-вниз / влево-вправо", "Mouse up-down / side to side") : tr("Правый стик вверх-вниз / вбок", "Right stick up-down / sideways")},
+          {tr("Сбросить преследователя", "Throw a pursuer off"), kb ? walk_keys() + tr(" или резкое движение мышью", " or a flick of the mouse") : tr("Любой стик в сторону сброса", "Either stick, the way to throw")},
+          {tr("Вырваться на заборе", "Shake free on a fence"), (kb ? tr("То же, или ", "The same, or ") : tr("Любое движение стика, или ", "Any push of a stick, or ")) + inputs_of(kActShake, page)},
+          {tr("Повернуть диск", "Turn a dial"), kb ? tr("Удерживать обе кнопки мыши, двигать влево / вправо", "Hold both mouse buttons, move left / right") : tr("Не отпуская, левый стик вбок", "Keep holding, left stick sideways")},
+          {tr("Повернуть предмет в руке", "Turn an object in the hand"), kb ? tr("Колесо мыши", "Mouse wheel") : tr("Не отпуская, ", "Keep holding, ") + std::string(pad_name(kPadRT, page == kDevicePlayStation)) + tr(" + левый стик", " + left stick")},
+          {tr("Рассмотреть памятный предмет", "Turn a memento"), kb ? tr("Мышь", "Mouse") : tr("Левый или правый стик", "Left or right stick")},
+          {tr("Меню телефона", "Phone menus"), kb ? tr("Стрелки", "Arrow keys") : tr("Крестовина", "D-pad")},
+          {tr("Быстрый поворот", "Quick turn"), kb ? tr("Бег + шаг назад", "Run + walk back") : tr("Бег + левый стик назад", "Run + left stick back")},
+          {tr("Убрать телефон", "Put the phone away"), tr("Удерживать ", "Hold ") + inputs_of(kActPhone, page)}};
 }
 
 std::wstring widen(const std::string& str) {
@@ -153,16 +165,20 @@ void build(ControlsImage& img, int page, int pic_h) {
   img.bgra.clear();
   img.gen = ++g_gen;
   const int pic_w = pic_h * 16 / 9;
-  Block left{"В игре", playing_rows(page), 0};
-  Block right{"На этом ПК", pc_rows(page), 0};
+  Block left{settings::tr("В игре", "Playing"), playing_rows(page), 0};
+  Block right{settings::tr("На этом ПК", "On this PC"), pc_rows(page), 0};
   right.rows.push_back({"", ""});
   for (Row& r : hint_rows(page)) right.rows.push_back(r);
   left.n = int(left.rows.size());
   right.n = int(right.rows.size());
-  static const char* const kTitle[kDevices] = {"Управление: клавиатура и мышь", "Управление: геймпад Xbox", "Управление: геймпад PlayStation"};
-  const std::wstring title = widen(kTitle[page]);
-  const std::wstring closes = widen(page == kDeviceKeyboard ? "F1 — закрыть" : pad_name(kPadLS, page == kDevicePlayStation) + " — закрыть");
-  const std::wstring foot = widen("* если включено в параметрах.   Эта страница следует за последним использованным устройством.");
+  static const char* const kTitle[kDevices][2] = {{"Управление: клавиатура и мышь", "Controls: keyboard and mouse"},
+                                                  {"Управление: геймпад Xbox", "Controls: Xbox controller"},
+                                                  {"Управление: геймпад PlayStation", "Controls: PlayStation controller"}};
+  const std::wstring title = widen(kTitle[page][settings::english() ? 1 : 0]);
+  const std::wstring closes = widen(page == kDeviceKeyboard ? settings::tr("F1 — закрыть", "F1 closes")
+                                                            : pad_name(kPadLS, page == kDevicePlayStation) + settings::tr(" — закрыть", " closes"));
+  const std::wstring foot = widen(settings::tr("* если включено в параметрах.   Эта страница следует за последним использованным устройством.",
+                                               "* if turned on in the settings.   This page follows the device you used last."));
   HDC dc = CreateCompatibleDC(nullptr);
   int th = std::max(12, int(std::lround(pic_h * 0.021)));
   for (int attempt = 0; attempt < 12; ++attempt, th = std::max(10, th * 9 / 10)) {

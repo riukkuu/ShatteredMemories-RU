@@ -19,12 +19,14 @@ enum Action {
 };
 
 struct ActionInfo {
-  const char* id;     // for SHSM_KEYS / SHSM_PAD and the front end's config
-  const char* label;  // what it does, as the overlay shows it
-  const char* keys;   // default keyboard / mouse inputs
-  const char* pad;    // default controller inputs ("" = on the sticks, or none)
+  const char* id;        // for SHSM_KEYS / SHSM_PAD and the front end's config
+  const char* label;     // what it does, as the overlay shows it (Russian)
+  const char* label_en;  // the same in English
+  const char* keys;      // default keyboard / mouse inputs
+  const char* pad;       // default controller inputs ("" = on the sticks, or none)
 };
 const ActionInfo& action_info(int action);
+const char* action_label(int action);  // in the chosen language (core/settings.h)
 // Pulling an obstacle down only counts while one is beside Harry, so its inputs may also be bound to something else.
 inline bool may_share(int a, int b) {
   const auto pull = [](int x) { return x == kActPullLeft || x == kActPullRight; };

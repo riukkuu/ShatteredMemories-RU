@@ -6,8 +6,12 @@
 //   ShatteredMemories                          the menu
 //   ShatteredMemories --play [game options]    straight into the game (RecompLauncher's Play); its exit code
 //   ShatteredMemories --prepare --game=DIR     set up without a window, progress on stdout (RecompLauncher's setup)
-//   ShatteredMemories --preview DIR [--size WxH]   every page as PNG, offscreen
+//   ShatteredMemories --preview DIR [--size WxH] [--lang ru|en]   every page as PNG, offscreen
 //   --user DIR                                 another user folder (settings, saves)
+//   --lang ru|en                               the language for this run (also kept in settings.ini: [launcher] language)
+//
+// The whole launcher is in Russian or English (settings.h: tr(), label(), choice_label()); the button at the
+// top right, or L, switches it at once, and the game starts in the same language.
 #include <windows.h>
 #include <shellapi.h>
 #include <shobjidl.h>
@@ -16,6 +20,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <functional>
@@ -148,7 +153,7 @@ struct Canvas {
 float approach(float cur, float target, float rate, float dt) { return target + (cur - target) * std::exp(-rate * dt); }
 
 enum class Page { Home, Settings, Controls, Setup };
-enum : int { kIdHome = 100, kIdSetting = 1000, kIdLess = 2000, kIdMore = 3000, kIdKey = 4000, kIdPad = 5000, kIdBack = 1, kIdReset = 2 };
+enum : int { kIdHome = 100, kIdSetting = 1000, kIdLess = 2000, kIdMore = 3000, kIdKey = 4000, kIdPad = 5000, kIdBack = 1, kIdReset = 2, kIdLang = 3 };
 struct Hit {
   float x, y, w, h;
   int id;
@@ -161,9 +166,12 @@ std::string pretty_key(const std::string& names) {
     size_t e = names.find('|', b);
     if (e == std::string::npos) e = names.size();
     std::string n = names.substr(b, e - b);
-    static const std::pair<const char*, const char*> kNice[] = {
-        {"Mouse1", "Левая кнопка"}, {"Mouse2", "Правая кнопка"}, {"Mouse3", "Средняя кнопка"}, {"Mouse4", "Кнопка 4"}, {"Mouse5", "Кнопка 5"},
-        {"LeftArrow", "Стрелка влево"}, {"RightArrow", "Стрелка вправо"}, {"UpArrow", "Стрелка вверх"}, {"DownArrow", "Стрелка вниз"},
+    const std::pair<const char*, const char*> kNice[] = {
+        {"Mouse1", st::tr("Левая кнопка", "Left mouse")}, {"Mouse2", st::tr("Правая кнопка", "Right mouse")},
+        {"Mouse3", st::tr("Средняя кнопка", "Middle mouse")}, {"Mouse4", st::tr("Кнопка 4", "Mouse 4")},
+        {"Mouse5", st::tr("Кнопка 5", "Mouse 5")},
+        {"LeftArrow", st::tr("Стрелка влево", "Left arrow")}, {"RightArrow", st::tr("Стрелка вправо", "Right arrow")},
+        {"UpArrow", st::tr("Стрелка вверх", "Up arrow")}, {"DownArrow", st::tr("Стрелка вниз", "Down arrow")},
         {"PageUp", "Page Up"}, {"PageDown", "Page Down"}, {"CapsLock", "Caps Lock"}, {"none", "-"}};
     for (auto& [k, v] : kNice)
       if (n == k) n = v;
@@ -221,7 +229,7 @@ struct App {
     const st::Setting& s = st::table()[size_t(i)];
     std::string v = value(s);
     if (!std::strcmp(s.key, "hd_textures") && ready() && !no_save && GetFileAttributesW(wide(paths.root + "\\gamedata\\hd_textures.bin").c_str()) == INVALID_FILE_ATTRIBUTES) {
-      if (!pick_archive(hwnd, "Ваш пак HD-текстур для Silent Hill: Shattered Memories", &pack)) return;
+      if (!pick_archive(hwnd, st::tr("Ваш пак HD-текстур для Silent Hill: Shattered Memories", "Your HD texture pack for Silent Hill: Shattered Memories"), &pack)) return;
       values[s.section].erase(s.key);  // on
       save();
       go(Page::Setup);
@@ -266,7 +274,7 @@ struct App {
       }
       if (left != was) {
         values[sec][in::action_info(o).id] = left.empty() ? "none" : left;
-        say(std::string("\"") + in::action_info(o).label + "\" больше не использует " + pretty_key(name) + ".", kLight);
+        say(std::string("\"") + in::action_label(o) + st::tr("\" больше не использует ", "\" no longer uses ") + pretty_key(name) + ".", kLight);
       }
     }
     values[sec][in::action_info(action).id] = name;
@@ -290,7 +298,21 @@ struct App {
     }
   }
   std::vector<std::string> home_items() const {
-    return {ready() ? "Играть" : "Установка", "Параметры", "Управление", "Выход"};
+    return {ready() ? st::tr("Играть", "Play") : st::tr("Установка", "Set Up"), st::tr("Параметры", "Settings"),
+            st::tr("Управление", "Controls"), st::tr("Выход", "Quit")};
+  }
+  // The language of everything: the menus here, the set-up's lines and the game's text and font.
+  void apply_language(const std::string& lang, bool persist) {
+    st::set_language(lang);
+    _putenv_s("SHSM_LANG", st::english() ? "en" : "ru");
+    if (persist) {
+      values["launcher"]["language"] = st::english() ? "en" : "ru";
+      save();
+    }
+  }
+  void toggle_language() {
+    apply_language(st::english() ? "ru" : "en", true);
+    say(st::english() ? "Language: English" : "Язык: русский", kLight, 3);
   }
   void go(Page p) {
     if (page == Page::Home) home_sel = sel;
@@ -329,7 +351,7 @@ struct App {
         break;
       case Page::Settings: change(sel, 1); break;
       case Page::Controls:
-        if (col == 1 && !pad_bindable(sel)) say("Стики работают только на геймпаде.", kDim);
+        if (col == 1 && !pad_bindable(sel)) say(st::tr("Стики работают только на геймпаде.", "The sticks do this on a controller."), kDim);
         else {
           capture = col + 1;
           capture_until = time + 5;
@@ -338,7 +360,7 @@ struct App {
       case Page::Setup:
         if (setup.state == Setup::kRunning) break;
         if (setup.state == Setup::kDone) go(Page::Home);
-        else if (sel == 3) pick_archive(hwnd, "Ваш пак HD-текстур (необязательно)", &pack);
+        else if (sel == 3) pick_archive(hwnd, st::tr("Ваш пак HD-текстур (необязательно)", "Your HD texture pack (optional)"), &pack);
         else if (sel == 2) for (const wchar_t* url : kLicences) ShellExecuteW(hwnd, L"open", url, nullptr, nullptr, SW_SHOWNORMAL);
         else choose_disc(sel == 1);
         break;
@@ -347,18 +369,18 @@ struct App {
   void back() {
     if (capture) return;
     if (page == Page::Home) sel = 3;
-    else if (page == Page::Setup && setup.state == Setup::kRunning) say("Идёт установка. Закройте окно, чтобы остановить.", kDim);
+    else if (page == Page::Setup && setup.state == Setup::kRunning) say(st::tr("Идёт установка. Закройте окно, чтобы остановить.", "Still setting up. Close the window to stop it."), kDim);
     else go(Page::Home);
   }
   void reset() {
     if (capture) return;
     if (page == Page::Settings) {
       for (const st::Setting& s : st::table()) values[s.section].erase(s.key);
-      say("Все параметры сброшены к значениям по умолчанию.", kLight);
+      say(st::tr("Все параметры сброшены к значениям по умолчанию.", "Every setting is back to its default."), kLight);
     } else if (page == Page::Controls) {
       values.erase("keys");
       values.erase("pad");
-      say("Все элементы управления сброшены к значениям по умолчанию.", kLight);
+      say(st::tr("Все элементы управления сброшены к значениям по умолчанию.", "Every control is back to its default."), kLight);
     } else return;
     save();
   }
@@ -373,12 +395,12 @@ struct App {
   void game_ended(DWORD code) {
     CloseHandle(running.process);
     game_running = false;
-    if (code) say("Игра остановилась: " + exit_reason(running, code), kRed, 20);
+    if (code) say(st::tr("Игра остановилась: ", "The game stopped: ") + exit_reason(running, code), kRed, 20);
   }
   void choose_disc(bool folder) {
     std::string disc;
-    if (folder ? pick_folder(hwnd, "Извлечённый раздел DATA вашего диска (папка с sys и files)", &disc)
-               : pick_disc_image(hwnd, "Образ диска Silent Hill: Shattered Memories (Wii, PAL)", &disc)) {
+    if (folder ? pick_folder(hwnd, st::tr("Извлечённый раздел DATA вашего диска (папка с sys и files)", "The extracted DATA partition of your disc (the folder with sys and files)"), &disc)
+               : pick_disc_image(hwnd, st::tr("Образ диска Silent Hill: Shattered Memories (Wii, PAL)", "Your disc image of Silent Hill: Shattered Memories (Wii, PAL)"), &disc)) {
       setup.start(paths, disc, pack, {true, true, true});  // the page says so
       sel = 0;
     }
@@ -427,20 +449,20 @@ struct App {
       c.text(1, items[size_t(i)], 164, y, 46, with_alpha(f ? kLight : kDim, a), 0, 1);
       hits.push_back({130, y - 46, 520, 64, kIdHome + i});
     }
-    if (!ready()) c.text(0, "Игра собирается на этом ПК из вашего собственного диска. Выполните установку один раз.", 164, 926, 26, with_alpha(kText, a));
-    hints(c, {{"Enter", "A", "Cross", "Выбрать"}, {"F11", "", "", "Полный экран"}});
+    if (!ready()) c.text(0, st::tr("Игра собирается на этом ПК из вашего собственного диска. Выполните установку один раз.", "The game is made on this PC from your own disc. Set it up once to play."), 164, 926, 26, with_alpha(kText, a));
+    hints(c, {{"Enter", "A", "Cross", st::tr("Выбрать", "Select")}, {"L", "", "", st::tr("Язык", "Language")}, {"F11", "", "", st::tr("Полный экран", "Fullscreen")}});
   }
   void draw_settings(Canvas& c, float a) {
-    header(c, "Параметры", a);
+    header(c, st::tr("Параметры", "Settings"), a);
     const auto& t = st::table();
-    float y = 226;
+    float y = 216;  // sixteen settings in three sections: the last row stays above the hints
     std::string section;
     for (int i = 0; i < int(t.size()); ++i) {
       const st::Setting& s = t[size_t(i)];
       if (section != s.section) {
         section = s.section;
-        c.text(0, section == "video" ? "ЭКРАН" : section == "sound" ? "ЗВУК" : "УПРАВЛЕНИЕ", 160, y + 6, 20, with_alpha(kFaint, a), 0, 4);
-        y += 40;
+        c.text(0, section == "video" ? st::tr("ЭКРАН", "DISPLAY") : section == "sound" ? st::tr("ЗВУК", "SOUND") : st::tr("УПРАВЛЕНИЕ", "CONTROLS"), 160, y + 6, 20, with_alpha(kFaint, a), 0, 4);
+        y += 34;
       }
       const bool f = i == sel;
       if (f) {
@@ -448,7 +470,7 @@ struct App {
         c.fade(130, y - 30, 1090, 44, rgba(255, 244, 214, 0.12f * a), 0.0f, 0.3f, true);
         c.panel(130, y - 30, 4, 44, with_alpha(kLight, a));
       }
-      c.text(0, s.label, 160, y, 28, with_alpha(f ? kLight : kText, a));
+      c.text(0, st::label(s), 160, y, 28, with_alpha(f ? kLight : kText, a));
       const std::string v = value(s);
       if (s.choices.empty()) {
         const float k = std::clamp((std::strtof(v.c_str(), nullptr) - s.min) / (s.max - s.min), 0.0f, 1.0f);
@@ -459,7 +481,7 @@ struct App {
       } else {
         std::string label = v;
         for (const st::Choice& ch : s.choices)
-          if (v == ch.value) label = ch.label;
+          if (v == ch.value) label = st::choice_label(ch);
         c.text(0, label, 930, y, 28, with_alpha(f ? kLight : kIce, a), 1);
       }
       if (f) {
@@ -467,24 +489,24 @@ struct App {
         c.text(1, ">", 1160, y, 30, with_alpha(kLight, a), 1);
         c.panel(1290, 236, 470, 330, with_alpha(kPanel, a), 10);
         float title_size = 34;
-        const float title_w = c.font->measure(1, s.label, title_size);
+        const float title_w = c.font->measure(1, st::label(s), title_size);
         if (title_w > 398) title_size = std::max(22.0f, title_size * 398 / title_w);
-        c.text(1, s.label, 1326, 292, title_size, with_alpha(kIce, a));
+        c.text(1, st::label(s), 1326, 292, title_size, with_alpha(kIce, a));
         float hy = 340;
-        for (const std::string& l : c.wrap(0, s.help, 25, 400)) c.text(0, l, 1326, hy, 25, with_alpha(kText, a)), hy += 35;
+        for (const std::string& l : c.wrap(0, st::help(s), 25, 400)) c.text(0, l, 1326, hy, 25, with_alpha(kText, a)), hy += 35;
       }
-      hits.push_back({130, y - 30, 600, 44, kIdSetting + i});
-      hits.push_back({730, y - 30, 200, 44, kIdLess + i});
-      hits.push_back({930, y - 30, 290, 44, kIdMore + i});
-      y += 46;
+      hits.push_back({130, y - 28, 600, 40, kIdSetting + i});
+      hits.push_back({730, y - 28, 200, 40, kIdLess + i});
+      hits.push_back({930, y - 28, 290, 40, kIdMore + i});
+      y += 42;
     }
-    hints(c, {{"Left / Right", "D-pad", "D-pad", "Изменить"}, {"R", "Y", "Triangle", "Сброс"}, {"Esc", "B", "Circle", "Назад"}});
+    hints(c, {{"Left / Right", "D-pad", "D-pad", st::tr("Изменить", "Change")}, {"R", "Y", "Triangle", st::tr("Сброс", "Defaults")}, {"Esc", "B", "Circle", st::tr("Назад", "Back")}});
   }
   void draw_controls(Canvas& c, float a) {
-    header(c, "Управление", a);
+    header(c, st::tr("Управление", "Controls"), a);
     const float kx = 760, px = 1290;
-    c.text(0, "КЛАВИАТУРА И МЫШЬ", kx, 222, 20, with_alpha(kFaint, a), 0, 3);
-    c.text(0, device == in::kStylePlayStation ? "КОНТРОЛЛЕР PLAYSTATION" : "КОНТРОЛЛЕР XBOX", px, 222, 20, with_alpha(kFaint, a), 0, 3);
+    c.text(0, st::tr("КЛАВИАТУРА И МЫШЬ", "KEYBOARD AND MOUSE"), kx, 222, 20, with_alpha(kFaint, a), 0, 3);
+    c.text(0, device == in::kStylePlayStation ? st::tr("КОНТРОЛЛЕР PLAYSTATION", "PLAYSTATION CONTROLLER") : st::tr("КОНТРОЛЛЕР XBOX", "XBOX CONTROLLER"), px, 222, 20, with_alpha(kFaint, a), 0, 3);
     for (int i = 0; i < in::kActions; ++i) {
       const float y = 255 + float(i) * 27.9f;
       const bool f = i == sel;
@@ -494,7 +516,7 @@ struct App {
         c.fade(130, y - 21, 1630, 28, rgba(255, 244, 214, 0.08f * a), 0.0f, 0.3f, true);
         c.panel(cx - 14, y - 22, 450, 29, with_alpha(kLight, a), 4, 1.5f, 0, capture ? 0.18f : 0.05f);
       }
-      c.text(0, in::action_info(i).label, 160, y, 22, with_alpha(f ? kLight : kText, a));
+      c.text(0, in::action_label(i), 160, y, 22, with_alpha(f ? kLight : kText, a));
       std::string k = pretty_key(bound(i, false)), p;
       if (pad_bindable(i)) {
         const std::string raw = bound(i, true);
@@ -504,20 +526,20 @@ struct App {
           p += (p.empty() ? "" : ", ") + (bit ? in::pad_name(bit, device) : std::string("-"));
           b = e + 1;
         }
-      } else if (i <= in::kActRight) p = "Левый стик";
-      else p = "Удерживать " + in::pad_name(in::kPadLB, device) + (i >= in::kActTwistLeft ? " + левый стик" : " + правый стик");
-      if (f && capture == 1) k = "Нажмите клавишу или кнопку мыши...";
-      if (f && capture == 2) p = "Нажмите кнопку геймпада...";
+      } else if (i <= in::kActRight) p = st::tr("Левый стик", "Left stick");
+      else p = st::tr("Удерживать ", "Hold ") + in::pad_name(in::kPadLB, device) + (i >= in::kActTwistLeft ? st::tr(" + левый стик", " + left stick") : st::tr(" + правый стик", " + right stick"));
+      if (f && capture == 1) k = st::tr("Нажмите клавишу или кнопку мыши...", "Press a key or mouse button...");
+      if (f && capture == 2) p = st::tr("Нажмите кнопку геймпада...", "Press a controller button...");
       c.text(0, k, kx, y, 22, with_alpha(f && !col ? kLight : kIce, a));
       c.text(0, p, px, y, 22, with_alpha(!pad_bindable(i) ? kFaint : f && col ? kLight : kIce, a));
       hits.push_back({130, y - 21, kx - 150, 28, kIdKey + i});
       hits.push_back({kx - 14, y - 21, 510, 28, kIdKey + i});
       hits.push_back({px - 14, y - 21, 470, 28, kIdPad + i});
     }
-    hints(c, {{"Enter", "A", "Cross", "Изменить"}, {"R", "Y", "Triangle", "Сброс"}, {"Esc", "B", "Circle", "Назад"}});
+    hints(c, {{"Enter", "A", "Cross", st::tr("Изменить", "Change")}, {"R", "Y", "Triangle", st::tr("Сброс", "Defaults")}, {"Esc", "B", "Circle", st::tr("Назад", "Back")}});
   }
   void draw_setup(Canvas& c, float a) {
-    header(c, "Установка", a);
+    header(c, st::tr("Установка", "Set Up"), a);
     light(1100, 480);
     float y = 260;
     auto para = [&](const std::string& s, uint32_t col_) {
@@ -525,12 +547,17 @@ struct App {
       y += 18;
     };
     if (setup.state == Setup::kIdle || setup.state == Setup::kFailed) {
-      para("Эта программа не содержит файлов игры. Она один раз превращает вашу копию в программу для Windows на этом ПК.", kText);
-      para("Нужен PAL-диск версии Wii (SHLPA4): образ диска (ISO, RVZ, WBFS) или папка с извлечённым разделом Data Partition.", kText);
-      para("Игра компилируется на этом ПК. Установка скачивает недостающее в папку игры: компилятор и SDK Microsoft "
-           "(130 МБ) и инструмент Dolphin для дисков (20 МБ). Ничего не устанавливается в Windows. Выбор диска означает согласие с лицензиями Microsoft.", kText);
+      para(st::tr("Эта программа не содержит файлов игры. Она один раз превращает вашу копию в программу для Windows на этом ПК.",
+                  "This program contains nothing from the game. It turns your own copy into a Windows program, on this PC, once."), kText);
+      para(st::tr("Нужен PAL-диск версии Wii (SHLPA4): образ диска (ISO, RVZ, WBFS) или папка с извлечённым разделом Data Partition.",
+                  "You need the PAL disc of the Wii game (SHLPA4): a disc image (ISO, RVZ, WBFS), or the folder of its extracted Data Partition."), kText);
+      para(st::tr("Игра компилируется на этом ПК. Установка скачивает недостающее в папку игры: компилятор и SDK Microsoft "
+                  "(130 МБ) и инструмент Dolphin для дисков (20 МБ). Ничего не устанавливается в Windows. Выбор диска означает согласие с лицензиями Microsoft.",
+                  "The game is compiled on this PC. The set-up downloads what is missing into the game's folder: Microsoft's compiler and SDK "
+                  "(130 MB) and Dolphin's disc tool (20 MB). Nothing is installed in Windows. Choosing your disc accepts Microsoft's licences."), kText);
       if (setup.state == Setup::kFailed) para(setup.text, kRed);
-      const char* const buttons[] = {"Выбрать образ", "Выбрать папку", "Лицензии", "HD-текстуры..."};
+      const char* const buttons[] = {st::tr("Выбрать образ", "Choose disc image"), st::tr("Выбрать папку", "Choose folder"),
+                                     st::tr("Лицензии", "Read the licences"), st::tr("HD-текстуры...", "HD texture pack...")};
       for (int i = 0; i < 4; ++i) {
         const float x = 150 + float(i) * 390;
         const uint32_t col_ = with_alpha(i == sel ? kLight : kDim, a);
@@ -539,15 +566,30 @@ struct App {
         hits.push_back({x, y, 370, 66, kIdHome + i});
       }
       y += 110;
-      para(pack.empty() ? "Необязательно: ваш пак HD-текстур для версии Wii, сделанный для Dolphin (.rar, .zip, .7z). Выберите его сначала." : "HD-текстуры: " + pack, kDim);
+      para(pack.empty() ? st::tr("Необязательно: ваш пак HD-текстур для версии Wii, сделанный для Dolphin (.rar, .zip, .7z). Выберите его сначала.",
+                                 "Optional: your own HD texture pack for the Wii version, made for Dolphin (.rar, .zip, .7z). Choose it first.")
+                        : st::tr("HD-текстуры: ", "HD textures: ") + pack, kDim);
     } else {
-      para(setup.state == Setup::kDone ? "Всё готово." : setup.text, kText);
+      para(setup.state == Setup::kDone ? st::tr("Всё готово.", "Everything is ready.") : setup.text, kText);
       c.panel(160, y, 1150, 14, with_alpha(kFaint, a), 4, 1.5f);
       c.panel(160, y, std::max(14.0f, 1150 * setup.progress), 14, with_alpha(kLight, a), 4);
       y += 70;
-      if (setup.state == Setup::kRunning) para("Большая часть времени уходит на компиляцию. Можно оставить окно открытым и заняться другими делами.", kDim);
+      if (setup.state == Setup::kRunning) para(st::tr("Большая часть времени уходит на компиляцию. Можно оставить окно открытым и заняться другими делами.",
+                                                      "Most of the time goes into compiling. You can leave this window open and do something else."), kDim);
     }
-    hints(c, {{"Enter", "A", "Cross", setup.state == Setup::kDone ? "Продолжить" : "Выбрать"}, {"Esc", "B", "Circle", "Назад"}});
+    hints(c, {{"Enter", "A", "Cross", setup.state == Setup::kDone ? st::tr("Продолжить", "Continue") : st::tr("Выбрать", "Select")},
+              {"Esc", "B", "Circle", st::tr("Назад", "Back")}});
+  }
+  // The language switch, top right on every page: RU | EN, the current one lit. One click (or L).
+  void draw_language(Canvas& c, float a) {
+    const float x = 1582, y = 92, w = 178, h = 46, hw = w * 0.5f;
+    const bool en = st::english();
+    c.panel(x, y, w, h, with_alpha(kPanel, a), 6, 1.5f, 0, 0.05f);
+    const float ax = en ? x + hw + 2 : x + 4;
+    c.fade(ax, y + 4, hw - 6, h - 8, rgba(255, 244, 214, 0.16f * a), 0.1f, 0.1f, true);
+    c.text(1, "RU", x + hw * 0.5f, y + 32, 24, with_alpha(en ? kDim : kLight, a), 1, 2);
+    c.text(1, "EN", x + hw * 1.5f, y + 32, 24, with_alpha(en ? kLight : kDim, a), 1, 2);
+    hits.push_back({x, y, w, h, kIdLang});
   }
   void draw(Canvas& c) {
     hits.clear();
@@ -557,6 +599,7 @@ struct App {
     if (page == Page::Settings) draw_settings(c, a);
     if (page == Page::Controls) draw_controls(c, a);
     if (page == Page::Setup) draw_setup(c, a);
+    draw_language(c, a);
     if (time < toast_until) {
       const float ta = std::clamp(float(toast_until - time) * 2.0f, 0.0f, 1.0f);
       const auto lines = c.wrap(0, toast, 24, 1100);
@@ -570,7 +613,7 @@ struct App {
     lx = approach(lx, tx, 5, float(dt));
     ly = approach(ly, ty, 5, float(dt));
     if (capture && time > capture_until) capture = 0;
-    if (setup.poll() && setup.state == Setup::kDone) say("Игра готова к запуску.", kLight), disc_icon();
+    if (setup.poll() && setup.state == Setup::kDone) say(st::tr("Игра готова к запуску.", "The game is ready to play."), kLight), disc_icon();
   }
 
   // ---- mouse ----
@@ -597,6 +640,7 @@ struct App {
   void click(float x, float y) {
     const int id = hit(x, y);
     if (!id) return;
+    if (id == kIdLang) return toggle_language();
     if (id >= kIdLess && id < kIdMore) return change(id - kIdLess, -1);
     if (id >= kIdMore && id < kIdKey) return change(id - kIdMore, 1);
     hover(x, y);
@@ -666,6 +710,7 @@ LRESULT CALLBACK wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case VK_ESCAPE:
         case VK_BACK: if (!repeat) app->back(); break;
         case 'R': if (!repeat) app->reset(); break;
+        case 'L': if (!repeat) app->toggle_language(); break;
         default: break;
       }
       return 0;
@@ -779,10 +824,11 @@ int previews(App& app, const std::string& dir) {
   shot("controls_rebound");
   if (app.bound(in::kActFlashlight, false) != "none" || app.bound(in::kActRun, false) != "F") ++bad, std::printf("FAILED rebinding\n");
   app.go(Page::Setup);
+  app.toast_until = 0;  // no rebind message over the Set Up page's pictures
   shot("setup");
-  app.setup.state = Setup::kRunning, app.setup.text = "Компиляция игры: 412 из 640 файлов", app.setup.progress = 0.62f;
+  app.setup.state = Setup::kRunning, app.setup.text = st::tr("Компиляция игры: 412 из 640 файлов", "Compiling the game: 412 of 640 files"), app.setup.progress = 0.62f;
   shot("setup_running");
-  app.setup.state = Setup::kFailed, app.setup.text = "sys/main.dol — не PAL-версия игры.";
+  app.setup.state = Setup::kFailed, app.setup.text = st::tr("sys/main.dol — не PAL-версия игры.", "sys/main.dol is not the PAL version of the game.");
   shot("setup_failed");
   return bad ? 1 : 0;
 }
@@ -794,7 +840,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
   using namespace fe;
   SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
   App app;
-  std::string preview, game, textures, extra, user;
+  std::string preview, game, textures, extra, user, lang_arg;
   uint32_t pw = 1920, ph = 1080;
   bool prepare = false, play = false;
   Accepted accepted;
@@ -811,12 +857,21 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     else if (a.rfind("--game=", 0) == 0) game = a.substr(7);
     else if (a.rfind("--textures=", 0) == 0) textures = a.substr(11);
     else if (a == "--user") user = next();
+    else if (a == "--lang") lang_arg = next();
     else if (a == "--preview") preview = next();
     else if (a == "--size") std::sscanf(next().c_str(), "%ux%u", &pw, &ph);
     else extra += " \"" + a + "\"";  // the game's own options
   }
   LocalFree(argv);
   app.paths = find_paths(user);
+  // The language, before anything is shown or prepared: --lang, else SHSM_LANG (test runs), else settings.ini, else Russian.
+  st::load(app.paths.user + "/settings.ini", &app.values);
+  std::string lang = "ru";
+  if (auto s = app.values.find("launcher"); s != app.values.end())
+    if (auto k = s->second.find("language"); k != s->second.end()) lang = k->second;
+  if (const char* e = std::getenv("SHSM_LANG"); e && *e) lang = e;
+  if (!lang_arg.empty()) lang = lang_arg;
+  app.apply_language(lang, false);  // also puts SHSM_LANG into this process, so the set-up and the game inherit it
   if (prepare) return run_prepare(app.paths, game, textures, accepted);
   wchar_t rl[8] = {};
   if (GetEnvironmentVariableW(L"RECOMPLAUNCHER", rl, 8) && preview.empty()) play = true;  // it has its own menus
@@ -836,7 +891,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
   }
 
   g_app = &app;
-  st::load(app.paths.user + "/settings.ini", &app.values);
   std::string err;
   if (!app.font.build(&err)) {
     MessageBoxW(nullptr, wide("Font: " + err).c_str(), wide(kName).c_str(), MB_ICONERROR);

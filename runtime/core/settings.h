@@ -4,6 +4,7 @@
 // <user folder>/settings.ini, one section per kind:
 //   [video] [sound] [controls]   key=value as in kSettings
 //   [keys] [pad]                 <action>=<input>|<input> as in input/bindings.h
+//   [launcher]                   language=ru|en (the menus, the hints and the game's text), fullscreen
 // Each entry becomes the environment variable the runtime reads. A variable that is already set wins (test
 // runs, RecompLauncher's own switches). Header-only data; settings.cpp has no dependency on the runtime.
 #pragma once
@@ -13,23 +14,34 @@
 
 namespace shsm::settings {
 
+// The language of everything this fork shows: Russian (the default) or English (the original game's).
+bool english();
+void set_language(const std::string& lang);  // "en" = English, anything else = Russian
+const char* tr(const char* ru, const char* en);
+
 struct Choice {
-  const char* value;  // in settings.ini
-  const char* label;  // in the menus
-  const char* env;    // the variable's value ("" = leave it unset)
+  const char* value;     // in settings.ini
+  const char* label;     // in the menus (Russian)
+  const char* label_en;  // in the menus (English)
+  const char* env;       // the variable's value ("" = leave it unset)
 };
 struct Setting {
   const char* section;
   const char* key;
-  const char* env;    // the variable it sets
-  const char* label;
-  const char* help;
-  const char* def;    // a choice's value, or the number of a slider
-  std::vector<Choice> choices;                  // empty: a slider
+  const char* env;       // the variable it sets
+  const char* label;     // Russian
+  const char* label_en;  // English
+  const char* help;      // Russian
+  const char* help_en;   // English
+  const char* def;       // a choice's value, or the number of a slider
+  std::vector<Choice> choices;  // empty: a slider
   float min = 0, max = 0, step = 0;
 };
 const std::vector<Setting>& table();
 const Setting* find(const std::string& section, const std::string& key);
+const char* label(const Setting& s);
+const char* help(const Setting& s);
+const char* choice_label(const Choice& c);
 
 using Values = std::map<std::string, std::map<std::string, std::string>>;  // section -> key -> value
 bool load(const std::string& path, Values* out);                           // false: no file

@@ -3,7 +3,10 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "core/settings.h"
+
 namespace fe {
+namespace st = shsm::settings;
 namespace {
 // powershell -File tools\setup.ps1 with its output on `out`; in a job of its own, so that closing this program
 // (or RecompLauncher's Cancel) also ends the compilers it started.
@@ -19,6 +22,8 @@ bool start_script(const Paths& p, const std::string& game, const std::string& te
   if (accepted.msvc) cmd += L" -AcceptMsvcLicense";
   if (accepted.sdk) cmd += L" -AcceptSdkLicense";
   if (accepted.dolphin) cmd += L" -FetchDolphinTool";
+  if (st::english()) cmd += L" -Lang en";  // the script's lines to the player (prepare.cpp's Set Up page, RecompLauncher)
+  _putenv_s("SHSM_LANG", st::english() ? "en" : "ru");  // what toolchain.ps1 and localize.ps1 read, inherited by the script
   *job = CreateJobObjectW(nullptr, nullptr);
   JOBOBJECT_EXTENDED_LIMIT_INFORMATION li{};
   li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
@@ -57,7 +62,7 @@ int run_prepare(const Paths& p, const std::string& game, const std::string& text
 void Setup::start(const Paths& p, const std::string& game, const std::string& textures, Accepted accepted) {
   stop();
   progress = at_ = 0;
-  text = line_ = "Запуск";
+  text = line_ = st::tr("Запуск", "Starting");
   last_.clear();
   code_ = -1;
   HANDLE rd = nullptr, wr = nullptr, process = nullptr;
@@ -69,7 +74,8 @@ void Setup::start(const Paths& p, const std::string& game, const std::string& te
   if (!ok) {
     CloseHandle(rd);
     state = kFailed;
-    text = "Не удалось запустить Windows PowerShell — он входит в состав Windows 10 и 11.";
+    text = st::tr("Не удалось запустить Windows PowerShell — он входит в состав Windows 10 и 11.",
+                  "Windows PowerShell could not be started; it is part of Windows 10 and 11.");
     return;
   }
   state = kRunning;
@@ -111,7 +117,7 @@ bool Setup::poll() {
     std::lock_guard<std::mutex> lk(mu_);
     text = line_;
     progress = at_;
-    if (code > 0) text = last_.empty() ? "Установка остановлена (код " + std::to_string(code) + ")." : last_;
+    if (code > 0) text = last_.empty() ? st::tr("Установка остановлена (код ", "The set-up stopped (code ") + std::to_string(code) + ")." : last_;
   }
   if (code < 0) return false;
   state = code ? kFailed : kDone;

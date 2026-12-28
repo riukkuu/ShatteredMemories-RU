@@ -141,6 +141,29 @@
   ],
   "settings": [
     {
+      "id": "language",
+      "label": "Язык",
+      "help": "Русский или английский: меню лаунчера, подсказки и текст игры. В лаунчере переключается кнопкой RU | EN или клавишей L.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Русский",
+          "set": {
+            "launcher/language": "ru"
+          }
+        },
+        {
+          "label": "English",
+          "set": {
+            "launcher/language": "en"
+          }
+        }
+      ],
+      "defaults": {
+        "launcher/language": "ru"
+      }
+    },
+    {
       "id": "resolution",
       "label": "Разрешение",
       "help": "В каком разрешении рисуется игра. На Wii было 640×480; «Как экран» подстраивается под монитор, вплоть до 4K.",
@@ -365,6 +388,29 @@
       ],
       "defaults": {
         "video/sharpen": "0"
+      }
+    },
+    {
+      "id": "show_fps",
+      "label": "Счётчик FPS",
+      "help": "Показывает частоту кадров в левом верхнем углу экрана. F10 переключает во время игры.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Выкл.",
+          "set": {
+            "video/show_fps": "0"
+          }
+        },
+        {
+          "label": "Вкл.",
+          "set": {
+            "video/show_fps": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "video/show_fps": "0"
       }
     },
     {

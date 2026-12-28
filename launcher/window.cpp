@@ -161,6 +161,32 @@ void draw_notice(HDC dc, int px, int py, int pw, int ph) {
   TextOutA(dc, x, y, text.c_str(), int(text.size()));
   SelectObject(dc, old);
 }
+// The FPS counter (core/notice.h) in the picture's top-left corner, as the Vulkan presenter draws it.
+void draw_fps(HDC dc, int px, int py, int pw, int ph) {
+  const std::string text = fps_text();
+  if (text.empty() || ph <= 0) return;
+  static HFONT font = nullptr;
+  static int font_px = 0;
+  const int th = notice_text_px(ph);
+  if (!font || font_px != th) {
+    if (font) DeleteObject(font);
+    font = CreateFontW(-th, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                       CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI Semibold");
+    font_px = th;
+  }
+  HGDIOBJ old = SelectObject(dc, font);
+  const int mg = notice_margin_px(ph), r = std::max(1, th / 20);
+  const int x = px + mg + r, y = py + mg + r;
+  SetBkMode(dc, TRANSPARENT);
+  SetTextColor(dc, RGB(10, 10, 10));
+  for (int dy = -r; dy <= r; ++dy)
+    for (int dx = -r; dx <= r; ++dx)
+      if (dx || dy) TextOutA(dc, x + dx, y + dy, text.c_str(), int(text.size()));
+  SetTextColor(dc, RGB(235, 235, 235));
+  TextOutA(dc, x, y, text.c_str(), int(text.size()));
+  SelectObject(dc, old);
+}
+
 void paint(HWND hwnd) {
   PAINTSTRUCT ps;
   HDC dc = BeginPaint(hwnd, &ps);
@@ -192,6 +218,7 @@ void paint(HWND hwnd) {
                   DIB_RGB_COLORS, SRCCOPY);
     draw_controls(dc, (cw - w) / 2, (ch - h) / 2, w, h);
     draw_notice(dc, (cw - w) / 2, (ch - h) / 2, w, h);
+    draw_fps(dc, (cw - w) / 2, (ch - h) / 2, w, h);
   }
   BitBlt(screen, 0, 0, cw, ch, dc, 0, 0, SRCCOPY);
   SelectObject(dc, old);
@@ -206,9 +233,13 @@ LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
       if (input::input_take_quit_request()) PostMessageW(hwnd, WM_CLOSE, 0, 0);
       if (int r = input::input_take_capture_request()) set_capture(hwnd, r > 0);  // menu / gameplay mode changes
       if (!g_vk && gx::latest_frame(g_frame, g_serial)) {
+        fps_frame();  // the FPS counter counts the frames that reach the screen
         for (auto& p : g_frame.rgba) p = (p & 0xFF00FF00u) | ((p & 0xFF) << 16) | ((p >> 16) & 0xFF);  // RGBA -> BGRA
         InvalidateRect(hwnd, nullptr, FALSE);
       }
+      // The GDI window is only repainted for new frames; while the counter is on, repaint it at the
+      // timer's pace too so the number follows the frames (about 4 changes a second).
+      else if (!g_vk && fps_on() && !g_frame.rgba.empty()) InvalidateRect(hwnd, nullptr, FALSE);
       return 0;
     case WM_PAINT:
       if (g_vk) {
@@ -244,6 +275,11 @@ LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
       if (wp == VK_F1 && !(lp & 0x40000000)) {  // F1: the controls overlay (input/controls_overlay.h)
         input::controls_toggle();
         // GDI window only: in the Vulkan one WM_PAINT recreates the swapchain (15 frames lost per press); its present thread draws the overlay with the next frame anyway.
+        if (!g_vk) InvalidateRect(hwnd, nullptr, FALSE);
+        return 0;
+      }
+      if (wp == VK_F10 && !(lp & 0x40000000)) {  // F10: the FPS counter (core/notice.h; not mapped to the game)
+        fps_toggle();
         if (!g_vk) InvalidateRect(hwnd, nullptr, FALSE);
         return 0;
       }

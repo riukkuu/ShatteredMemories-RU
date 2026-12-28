@@ -139,6 +139,7 @@ add_library(shsm_runtime STATIC
   runtime/core/profiler.cpp
   runtime/core/notice.cpp
   runtime/core/settings.cpp
+  runtime/core/localization.cpp
   runtime/cpu/cpu_helpers.cpp
   runtime/cpu/dispatch.cpp
   runtime/cpu/system.cpp
@@ -237,7 +238,7 @@ endif()
 # Standalone GX capture replay: same parser as the game, no guest code.
 # With Vulkan it also renders: the same renderer as the game, PNG of every EFB->XFB copy.
 add_executable(gxreplay tools/gxreplay/main.cpp runtime/gx/gx_core.cpp runtime/core/log.cpp runtime/core/png.cpp runtime/input/bindings.cpp
-               runtime/core/notice.cpp runtime/input/controls_overlay.cpp
+               runtime/core/notice.cpp runtime/core/settings.cpp runtime/input/controls_overlay.cpp
                ${SHSM_GPU_SOURCES})
 target_include_directories(gxreplay PRIVATE runtime)
 target_link_libraries(gxreplay PRIVATE shsm_vulkan)

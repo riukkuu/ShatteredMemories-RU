@@ -7,10 +7,12 @@
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
+#include <cwchar>
 #include <filesystem>
 #include <mutex>
 #include <unordered_map>
 
+#include "core/localization.h"
 #include "core/log.h"
 
 namespace shsm::ios {
@@ -120,6 +122,18 @@ bool DiscImage::open(const std::string& root, std::string* err) {
     }
   }
   std::sort(extents_.begin(), extents_.end(), [](const Extent& x, const Extent& y) { return x.offset < y.offset; });
+  // The chosen language's text and font (core/localization.h) go over the files they belong to.
+  for (const loc::FilePatch& p : loc::patches()) {
+    std::wstring suffix(p.path.begin(), p.path.end());
+    for (const Extent& e : extents_) {
+      if (e.path.size() < suffix.size() ||
+          _wcsicmp(e.path.c_str() + e.path.size() - suffix.size(), suffix.c_str()) != 0)
+        continue;
+      if (p.offset + p.size > e.size) break;
+      patches_.push_back({e.offset + p.offset, p.size, p.bytes});
+      break;
+    }
+  }
   for (auto& e : extents_) end_ = std::max(end_, e.offset + e.size);
   log_write(LogLevel::Info, "disc: %zu extents, partition data up to 0x%llX", extents_.size(),
             (unsigned long long)end_);
@@ -176,6 +190,10 @@ bool DiscImage::read(uint64_t offset, void* dst, uint32_t len) {
     else log_once(0xD15D0000000ull ^ it->offset, LogLevel::Info, "disc: first read of %ls", it->path.c_str());
     uint64_t got = pread(f, lo - it->offset, out + (lo - offset), hi - lo);
     short_read += (hi - lo) - got;
+    for (const Patch& p : patches_) {  // the chosen language's bytes over the file's own
+      const uint64_t a = std::max(lo, p.offset), b = std::min(hi, p.offset + p.size);
+      if (a < b) std::memcpy(out + (a - offset), p.bytes.data() + (a - p.offset), size_t(b - a));
+    }
   }
   if (cursor < end) {  // a hole after the last extent in range
     uint64_t gap = (prev && it != extents_.end()) ? it->offset - prev_end : UINT64_MAX;

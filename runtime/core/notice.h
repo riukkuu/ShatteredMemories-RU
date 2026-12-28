@@ -25,6 +25,15 @@ const NoticeMask& notice_mask(const std::string& text, int pic_h);
 int notice_text_px(int pic_h);
 int notice_margin_px(int pic_h);
 
+// The FPS counter (video/show_fps, SHSM_SHOW_FPS=1, F10 while playing): the presented frames per
+// second, drawn in the picture's top-left corner like the notices. fps_frame() is called by the
+// presenter for every frame it shows; fps_text() is "" when the counter is off or has no frames yet.
+bool fps_on();
+void fps_toggle();
+void fps_frame();
+std::string fps_text();
+const NoticeMask& fps_mask(const std::string& text, int pic_h);
+
 // --selftest notice: the mask composed over a test picture at 1080 and 2160 lines, as PNGs.
 int selftest_notice(const std::string& dir);
 

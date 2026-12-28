@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <mutex>
@@ -18,7 +19,14 @@ namespace {
 std::mutex g_mu;
 std::string g_text;
 std::chrono::steady_clock::time_point g_until{};
-NoticeMask g_mask;  // the last mask built (one notice at a time)
+NoticeMask g_mask;      // the last notice mask built (one notice at a time)
+NoticeMask g_fps_mask;  // the FPS counter's last mask
+
+// The FPS counter's state (guarded by g_fps_mu): when the last frames were shown.
+std::mutex g_fps_mu;
+std::vector<std::chrono::steady_clock::time_point> g_frames;
+std::chrono::steady_clock::time_point g_fps_built{};
+std::string g_fps_text;
 
 std::wstring widen(const std::string& s) {
   std::wstring w(s.size(), L'\0');
@@ -114,6 +122,55 @@ const NoticeMask& notice_mask(const std::string& text, int pic_h) {
   return g_mask;
 }
 
+bool fps_on() {
+  const char* e = std::getenv("SHSM_SHOW_FPS");
+  return e && *e == '1';
+}
+
+void fps_toggle() {
+  const bool on = !fps_on();
+  _putenv_s("SHSM_SHOW_FPS", on ? "1" : "0");
+  {
+    std::lock_guard<std::mutex> lk(g_fps_mu);
+    g_frames.clear();
+    g_fps_text.clear();
+    g_fps_built = {};
+  }
+  log_write(LogLevel::Info, "fps counter: %s (F10)", on ? "on" : "off");
+}
+
+void fps_frame() {
+  if (!fps_on()) return;
+  const auto now = std::chrono::steady_clock::now();
+  std::lock_guard<std::mutex> lk(g_fps_mu);
+  g_frames.push_back(now);
+  // Keep the last second only: the counter averages over the frames shown in that time.
+  while (!g_frames.empty() && std::chrono::duration_cast<std::chrono::milliseconds>(now - g_frames.front()).count() > 1000)
+    g_frames.erase(g_frames.begin());
+  // Rebuild the text about 4 times a second (a new mask costs a GDI rasterization).
+  if (!g_fps_built.time_since_epoch().count() ||
+      std::chrono::duration_cast<std::chrono::milliseconds>(now - g_fps_built).count() >= 250) {
+    const double span = g_frames.size() > 1 ? std::chrono::duration<double>(now - g_frames.front()).count() : 0.0;
+    const int fps = span > 0.05 ? int(std::lround(double(g_frames.size() - 1) / span)) : 0;
+    if (fps > 0) g_fps_text = std::to_string(fps) + " FPS";
+    g_fps_built = now;
+  }
+}
+
+std::string fps_text() {
+  if (!fps_on()) return {};
+  std::lock_guard<std::mutex> lk(g_fps_mu);
+  // No new frame for a while (paused, loading, window hidden): no stale number.
+  if (g_frames.empty() || std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - g_frames.back()).count() > 1000)
+    return {};
+  return g_fps_text;
+}
+
+const NoticeMask& fps_mask(const std::string& text, int pic_h) {
+  if (g_fps_mask.text != text || g_fps_mask.pic_h != pic_h) build(g_fps_mask, text, pic_h);
+  return g_fps_mask;
+}
+
 int selftest_notice(const std::string& dir) {
   std::filesystem::create_directories(dir);
   int fails = 0;
@@ -145,6 +202,26 @@ int selftest_notice(const std::string& dir) {
     log_write(LogLevel::Info, "notice: %d lines: mask %d x %d (%zu text, %zu outline pixels) at (%d, %d) -> %s", ph, m.w, m.h,
               text, outline, x0, y0, path.c_str());
     if (text == 0 || outline == 0) ++fails;
+    // The FPS counter in the top-left corner, as the presenters draw it.
+    const NoticeMask& fm = fps_mask("60 FPS", ph);
+    if (fm.w <= 0 || fm.h <= 0) {
+      log_write(LogLevel::Error, "fps counter: no mask at %d lines", ph);
+      ++fails;
+      continue;
+    }
+    size_t ftext = 0, foutline = 0;
+    for (int y = 0; y < fm.h; ++y)
+      for (int x = 0; x < fm.w; ++x) {
+        const uint8_t v = fm.px[size_t(y) * fm.w + x];
+        if (!v) continue;
+        (v == 2 ? ftext : foutline)++;
+        img[size_t(mg + y) * pw + mg + x] = v == 2 ? 0xFFEBEBEBu : 0xFF0A0A0Au;
+      }
+    const std::string fpath = dir + "/fps_" + std::to_string(ph) + ".png";
+    write_png_rgba(fpath.c_str(), uint32_t(pw), uint32_t(ph), img.data());
+    log_write(LogLevel::Info, "fps counter: %d lines: mask %d x %d (%zu text, %zu outline pixels) at (%d, %d) -> %s", ph, fm.w,
+              fm.h, ftext, foutline, mg, mg, fpath.c_str());
+    if (ftext == 0 || foutline == 0) ++fails;
   }
   log_write(fails ? LogLevel::Error : LogLevel::Info, "notice self-test: %s", fails ? "FAIL" : "PASS");
   return fails ? 1 : 0;

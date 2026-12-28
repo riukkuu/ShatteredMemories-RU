@@ -7,37 +7,38 @@
 #include <cstring>
 
 #include "core/log.h"
+#include "core/settings.h"
 #include "input/pads.h"
 
 namespace shsm::input {
 namespace {
 const ActionInfo kInfo[kActions] = {
-    {"forward", "Идти вперёд", "W", ""},
-    {"backward", "Идти назад", "S", ""},
-    {"left", "Идти влево", "A", ""},
-    {"right", "Идти вправо", "D", ""},
-    {"action", "Действие: открыть, забраться, ответить, выбрать", "Mouse1|E", "A"},
-    {"zoom", "Приблизить (удерживать)", "Mouse2", "LT"},
-    {"grab", "Схватить и перемещать (удерживать)", "Mouse3|G", "RB"},
-    {"run", "Бежать (удерживать)", "Shift", "RT"},
-    {"flashlight", "Фонарик вкл. / выкл.", "F", "X"},
-    {"flare", "Зажечь / бросить фонарь", "Q", "Y"},
-    {"phone", "Телефон; назад в меню", "Tab|Backspace", "B"},
-    {"pause", "Пауза", "Esc", "Start"},
-    {"glance", "Оглянуться", "C", "Down"},
-    {"dial", "Телефон: набор номера", "T", "Up"},
-    {"gps", "Телефон: карта (GPS)", "M", "Left"},
-    {"camera", "Телефон: камера", "V", "Right"},
-    {"shake", "Стряхнуть: сбросить преграду, вырваться", "Space", "RS"},
-    {"pull_left", "Уронить преграду слева", "Q", "LB"},
-    {"pull_right", "Уронить преграду справа", "E", "RB"},
-    {"swing_left", "Сбросить влево", "LeftArrow", ""},
-    {"swing_right", "Сбросить вправо", "RightArrow", ""},
-    {"swing_push", "Сбросить вперёд", "UpArrow", ""},
-    {"swing_pull", "Сбросить назад", "DownArrow", ""},
-    {"twist_left", "Повернуть диск или предмет влево", "Z", ""},
-    {"twist_right", "Повернуть диск или предмет вправо", "X", ""},
-    {"button2", "Удалить профиль", "Delete", "Back"},
+    {"forward", "Идти вперёд", "Walk forward", "W", ""},
+    {"backward", "Идти назад", "Walk back", "S", ""},
+    {"left", "Идти влево", "Walk left", "A", ""},
+    {"right", "Идти вправо", "Walk right", "D", ""},
+    {"action", "Действие: открыть, забраться, ответить, выбрать", "Action: open, climb, answer, select", "Mouse1|E", "A"},
+    {"zoom", "Приблизить (удерживать)", "Zoom in (hold)", "Mouse2", "LT"},
+    {"grab", "Схватить и перемещать (удерживать)", "Grab and move things (hold)", "Mouse3|G", "RB"},
+    {"run", "Бежать (удерживать)", "Run (hold)", "Shift", "RT"},
+    {"flashlight", "Фонарик вкл. / выкл.", "Flashlight on / off", "F", "X"},
+    {"flare", "Зажечь / бросить фонарь", "Light / drop a flare", "Q", "Y"},
+    {"phone", "Телефон; назад в меню", "Phone; back in menus", "Tab|Backspace", "B"},
+    {"pause", "Пауза", "Pause", "Esc", "Start"},
+    {"glance", "Оглянуться", "Look behind", "C", "Down"},
+    {"dial", "Телефон: набор номера", "Phone: dial", "T", "Up"},
+    {"gps", "Телефон: карта (GPS)", "Phone: map (GPS)", "M", "Left"},
+    {"camera", "Телефон: камера", "Phone: camera", "V", "Right"},
+    {"shake", "Стряхнуть: сбросить преграду, вырваться", "Shake: pull things down, break free", "Space", "RS"},
+    {"pull_left", "Уронить преграду слева", "Pull down an obstacle on the left", "Q", "LB"},
+    {"pull_right", "Уронить преграду справа", "Pull down an obstacle on the right", "E", "RB"},
+    {"swing_left", "Сбросить влево", "Throw off to the left", "LeftArrow", ""},
+    {"swing_right", "Сбросить вправо", "Throw off to the right", "RightArrow", ""},
+    {"swing_push", "Сбросить вперёд", "Throw off forwards", "UpArrow", ""},
+    {"swing_pull", "Сбросить назад", "Throw off backwards", "DownArrow", ""},
+    {"twist_left", "Повернуть диск или предмет влево", "Turn a dial or object left", "Z", ""},
+    {"twist_right", "Повернуть диск или предмет вправо", "Turn a dial or object right", "X", ""},
+    {"button2", "Удалить профиль", "Delete a profile", "Delete", "Back"},
 };
 
 struct Name {
@@ -117,6 +118,7 @@ struct Table {
 }  // namespace
 
 const ActionInfo& action_info(int a) { return kInfo[a]; }
+const char* action_label(int a) { return settings::english() ? kInfo[a].label_en : kInfo[a].label; }
 const Binding& binding(int a) {
   static const Table t;
   return t.b[a];

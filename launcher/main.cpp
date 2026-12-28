@@ -162,6 +162,7 @@ int main(int argc, char** argv) {
            opt.userdata.c_str(), opt.headless, opt.seconds, SHSM_HAVE_VULKAN, SHSM_HAVE_GENERATED);
   if (const char* m = std::getenv("RECOMPLAUNCHER_MODE"); m && !std::strcmp(m, "bigpicture")) _putenv_s("SHSM_FULLSCREEN", "1");
   apply_pc_defaults(opt.headless, opt.userdata);
+  if (const char* lang = std::getenv("SHSM_LANG"); lang && *lang) shsm::settings::set_language(lang);
   if (!std::getenv("SHSM_SHADER_CACHE")) _putenv_s("SHSM_SHADER_CACHE", (opt.userdata + "/cache").c_str());
 #if !SHSM_HAVE_GENERATED
   SHSM_WARN("no generated guest code linked (run the recompiler on the extracted main.dol first)");

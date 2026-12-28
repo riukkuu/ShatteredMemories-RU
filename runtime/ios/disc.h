@@ -24,7 +24,14 @@ class DiscImage {
     uint64_t offset, size;
     std::wstring path;
   };
+  // Localization bytes (core/localization.h) spliced over the files they belong to, at disc offsets.
+  struct Patch {
+    uint64_t offset;
+    uint32_t size;
+    std::vector<uint8_t> bytes;
+  };
   std::vector<Extent> extents_;  // sorted by offset
+  std::vector<Patch> patches_;
   std::vector<uint8_t> header_, tmd_;
   uint64_t end_ = 0;
 };

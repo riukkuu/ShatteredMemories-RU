@@ -281,22 +281,10 @@ void controls_record(VkCommandBuffer cmd, VkImage dst, VkFormat fmt, int px, int
   vkCmdCopyBufferToImage(cmd, g_ctl_dev.buf, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &rb);
 }
 
-void notice_record(VkCommandBuffer cmd, VkImage dst, VkFormat fmt, int px, int py, int pw, int ph) {
-  const std::string text = notice_text();
-  if (text.empty() || pw <= 0 || ph <= 0) return;
-  if (fmt != VK_FORMAT_B8G8R8A8_UNORM && fmt != VK_FORMAT_R8G8B8A8_UNORM) {
-    log_once(0x4E4F5449ull, LogLevel::Warn, "notice: swapchain format %d not handled: notices not shown", int(fmt));
-    return;
-  }
-  if (!make_buffer(fmt)) {
-    log_once(0x4E4F5442ull, LogLevel::Warn, "notice: no staging buffer: notices not shown");
-    return;
-  }
-  const NoticeMask& m = notice_mask(text, ph);
-  if (m.w <= 0 || m.w > int(kRow) || m.h <= 0) return;
-  const int mg = notice_margin_px(ph);
-  const int x0 = px + pw - mg - m.w, y0 = py + ph - mg - m.h;
-  if (x0 < 0 || y0 < 0) return;
+namespace {
+// Copies a mask's outline / text runs from the solid-colour staging rows into dst at (x0, y0).
+void mask_record(VkCommandBuffer cmd, VkImage dst, const NoticeMask& m, int x0, int y0) {
+  if (m.w <= 0 || m.w > int(kRow) || m.h <= 0 || x0 < 0 || y0 < 0) return;
   g_regions.clear();
   for (int y = 0; y < m.h; ++y) {
     const uint8_t* row = &m.px[size_t(y) * m.w];
@@ -318,7 +306,41 @@ void notice_record(VkCommandBuffer cmd, VkImage dst, VkFormat fmt, int px, int p
   if (g_regions.empty()) return;
   transfer_barrier(cmd);  // after the picture's blit (and the controls overlay) into the same image
   vkCmdCopyBufferToImage(cmd, g_buf, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, uint32_t(g_regions.size()),
-                           g_regions.data());
+                         g_regions.data());
+}
+}  // namespace
+
+void notice_record(VkCommandBuffer cmd, VkImage dst, VkFormat fmt, int px, int py, int pw, int ph) {
+  const std::string text = notice_text();
+  if (text.empty() || pw <= 0 || ph <= 0) return;
+  if (fmt != VK_FORMAT_B8G8R8A8_UNORM && fmt != VK_FORMAT_R8G8B8A8_UNORM) {
+    log_once(0x4E4F5449ull, LogLevel::Warn, "notice: swapchain format %d not handled: notices not shown", int(fmt));
+    return;
+  }
+  if (!make_buffer(fmt)) {
+    log_once(0x4E4F5442ull, LogLevel::Warn, "notice: no staging buffer: notices not shown");
+    return;
+  }
+  const NoticeMask& m = notice_mask(text, ph);
+  if (m.w <= 0 || m.w > int(kRow) || m.h <= 0) return;
+  const int mg = notice_margin_px(ph);
+  mask_record(cmd, dst, m, px + pw - mg - m.w, py + ph - mg - m.h);
+}
+
+void fps_record(VkCommandBuffer cmd, VkImage dst, VkFormat fmt, int px, int py, int pw, int ph) {
+  const std::string text = fps_text();
+  if (text.empty() || pw <= 0 || ph <= 0) return;
+  if (fmt != VK_FORMAT_B8G8R8A8_UNORM && fmt != VK_FORMAT_R8G8B8A8_UNORM) {
+    log_once(0x46505346ull, LogLevel::Warn, "fps counter: swapchain format %d not handled: not shown", int(fmt));
+    return;
+  }
+  if (!make_buffer(fmt)) {
+    log_once(0x46505342ull, LogLevel::Warn, "fps counter: no staging buffer: not shown");
+    return;
+  }
+  const NoticeMask& m = fps_mask(text, ph);
+  const int mg = notice_margin_px(ph);
+  mask_record(cmd, dst, m, px + mg, py + mg);
 }
 
 }  // namespace shsm::gpu
