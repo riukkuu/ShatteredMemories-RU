@@ -279,7 +279,7 @@ LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
       }
       if (wp == VK_F10 && !(lp & 0x40000000)) {  // F10: the FPS counter (core/notice.h; not mapped to the game)
-        fps_toggle();
+        fps_toggle();  // F10 really comes as WM_SYSKEYDOWN (below); this is for a remapped or injected WM_KEYDOWN
         if (!g_vk) InvalidateRect(hwnd, nullptr, FALSE);
         return 0;
       }
@@ -321,10 +321,17 @@ LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (msg == WM_SYSKEYDOWN && !(lp & 0x40000000)) set_fullscreen(hwnd, !g_fullscreen);
         return 0;
       }
+      if (wp == VK_F10) {  // F10 is a system key: it arrives here, not as WM_KEYDOWN. The FPS counter (core/notice.h).
+        if (msg == WM_SYSKEYDOWN && !(lp & 0x40000000)) {
+          fps_toggle();
+          if (!g_vk) InvalidateRect(hwnd, nullptr, FALSE);
+        }
+        return 0;  // and it must not open the window menu (that freezes the game loop's messages)
+      }
       input::input_key(uint32_t(wp), msg == WM_SYSKEYDOWN);
-      // Alt alone (spin 180 in gameplay) and F10 must not open the window menu (that freezes the
-      // game loop's messages); Alt+F4 and other Alt+key combinations keep the default handling.
-      if (wp == VK_MENU || wp == VK_F10) return 0;
+      // Alt alone (spin 180 in gameplay) must not open the window menu; Alt+F4 and other Alt+key
+      // combinations keep the default handling.
+      if (wp == VK_MENU) return 0;
       break;
     case WM_LBUTTONDOWN: input::input_mouse_button(0, true); return 0;  // clicks never capture (F2 / Esc do)
     case WM_LBUTTONUP: input::input_mouse_button(0, false); return 0;
