@@ -27,8 +27,8 @@ param([string]$Game = '', [string]$Textures = '', [int]$Jobs = 0, [string]$Lang 
 $ErrorActionPreference = 'Stop'
 # The player's language (settings.ini: [launcher] language, or -Lang ru|en from ShatteredMemories.exe): every line below
 # goes to the Set Up page or to RecompLauncher. toolchain.ps1 and localize.ps1 read SHSM_LANG too.
-if ($Lang) { $env:SHSM_LANG = $Lang }
-function T([string]$ru, [string]$en) { if ($env:SHSM_LANG -eq 'en') { $en } else { $ru } }
+if ($Lang) { $env:SHSM_LANG = $Lang.ToLowerInvariant() }
+function T([string]$ru, [string]$en) { if ("$env:SHSM_LANG" -match '^(?i)en') { $en } else { $ru } }
 try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch {}
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $Root

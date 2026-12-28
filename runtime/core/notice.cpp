@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -27,6 +28,10 @@ std::mutex g_fps_mu;
 std::vector<std::chrono::steady_clock::time_point> g_frames;
 std::chrono::steady_clock::time_point g_fps_built{};
 std::string g_fps_text;
+// Whether the counter is on: read from SHSM_SHOW_FPS once, then kept here, so that the present thread never
+// calls getenv while the window thread changes the variable (F10).
+std::atomic<bool> g_fps_on{false};
+std::atomic<bool> g_fps_known{false};
 
 std::wstring widen(const std::string& s) {
   std::wstring w(s.size(), L'\0');
@@ -103,7 +108,7 @@ void build(NoticeMask& m, const std::string& text, int pic_h, int th) {
 int notice_text_px(int pic_h) { return std::max(14, int(std::lround(pic_h * 0.03))); }
 int notice_margin_px(int pic_h) { return std::max(8, int(std::lround(pic_h * 0.035))); }
 // The FPS counter: 1.6 % of the picture's height (17 px at 1080 lines, 35 px at 2160), so it stays out of the way.
-int fps_text_px(int pic_h) { return std::max(10, int(std::lround(pic_h * 0.016))); }
+int fps_text_px(int pic_h) { return std::max(12, int(std::lround(pic_h * 0.016))); }
 int fps_margin_px(int pic_h) { return std::max(6, int(std::lround(pic_h * 0.018))); }
 
 void notice_show(const std::string& text, double seconds) {
@@ -125,13 +130,19 @@ const NoticeMask& notice_mask(const std::string& text, int pic_h) {
 }
 
 bool fps_on() {
-  const char* e = std::getenv("SHSM_SHOW_FPS");
-  return e && *e == '1';
+  if (!g_fps_known.load(std::memory_order_acquire)) {
+    const char* e = std::getenv("SHSM_SHOW_FPS");
+    g_fps_on.store(e && *e == '1', std::memory_order_relaxed);
+    g_fps_known.store(true, std::memory_order_release);
+  }
+  return g_fps_on.load(std::memory_order_relaxed);
 }
 
 void fps_toggle() {
   const bool on = !fps_on();
-  _putenv_s("SHSM_SHOW_FPS", on ? "1" : "0");
+  g_fps_on.store(on, std::memory_order_relaxed);
+  g_fps_known.store(true, std::memory_order_release);
+  _putenv_s("SHSM_SHOW_FPS", on ? "1" : "0");  // kept in step for anything that reads the variable
   {
     std::lock_guard<std::mutex> lk(g_fps_mu);
     g_frames.clear();

@@ -8,7 +8,7 @@ Only call it when the player has accepted Microsoft's licences.
 #>
 $ToolchainList = Join-Path $PSScriptRoot 'toolchain.txt'
 if (-not (Get-Command T -ErrorAction SilentlyContinue)) {
-    function T([string]$ru, [string]$en) { if ($env:SHSM_LANG -eq 'en') { $en } else { $ru } }
+    function T([string]$ru, [string]$en) { if ("$env:SHSM_LANG" -match '^(?i)en') { $en } else { $ru } }
 }
 
 function Test-Toolchain([string]$Folder) {

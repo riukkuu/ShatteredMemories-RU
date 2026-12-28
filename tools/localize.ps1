@@ -13,7 +13,7 @@ $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch {}
 if (-not $Patch) { $Patch = Join-Path (Split-Path -Parent $PSScriptRoot) 'localization\ru\patch.json' }
 if (-not (Get-Command T -ErrorAction SilentlyContinue)) {
-    function T([string]$ru, [string]$en) { if ($env:SHSM_LANG -eq 'en') { $en } else { $ru } }
+    function T([string]$ru, [string]$en) { if ("$env:SHSM_LANG" -match '^(?i)en') { $en } else { $ru } }
 }
 function Fail([string]$why) { [Console]::Out.WriteLine($why); [Console]::Out.Flush(); exit 1 }
 function Sha1([string]$p) { (Get-FileHash -LiteralPath $p -Algorithm SHA1).Hash.ToLowerInvariant() }
@@ -23,6 +23,19 @@ $manifest = Get-Content -LiteralPath $Patch -Raw -Encoding UTF8 | ConvertFrom-Js
 $here = Split-Path -Parent (Resolve-Path -LiteralPath $Patch).ProviderPath
 if (-not (Test-Path -LiteralPath $Dir -PathType Container)) { Fail (T "Папка с файлами игры не найдена: $Dir" "The folder with the game files was not found: $Dir") }
 $Dir = (Resolve-Path -LiteralPath $Dir).ProviderPath
+
+# The patch's own files: the Russian bytes, and the original PAL bytes that the game puts back for English
+# (runtime/core/localization.cpp). A patch without the originals cannot switch the game to English.
+foreach ($f in $manifest.files) {
+    foreach ($w in $f.writes) {
+        foreach ($name in $w.blob, $w.orig_blob) {
+            if (-not $name) { Fail (T "Повреждён русификатор: у записи в $($f.path) не указаны файлы." "The localization patch is damaged: a write in $($f.path) names no files.") }
+            $p = Join-Path $here $name
+            if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { Fail (T "Повреждён русификатор: нет файла $name." "The localization patch is damaged: $name is missing.") }
+            if ((Get-Item -LiteralPath $p).Length -ne [int64]$w.size) { Fail (T "Повреждён русификатор: размер $name не совпадает." "The localization patch is damaged: the size of $name does not match.") }
+        }
+    }
+}
 
 # 1. check every file before anything is written
 $plan = @()

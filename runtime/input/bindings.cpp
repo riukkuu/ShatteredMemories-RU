@@ -154,6 +154,7 @@ uint32_t pad_code(const std::string& s) {
 int selftest_bindings() {
   int bad = 0;
   for (int a = 0; a < kActions; ++a) {
+    if (!kInfo[a].label || !*kInfo[a].label || !kInfo[a].label_en || !*kInfo[a].label_en) ++bad;  // both languages named
     uint32_t t[2];
     if (!parse_inputs(kInfo[a].keys, false, t) || !t[0]) ++bad;
     if (!parse_inputs(kInfo[a].pad, true, t)) ++bad;

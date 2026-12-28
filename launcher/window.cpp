@@ -38,6 +38,7 @@ gx::Frame g_frame;
 uint64_t g_serial = 0;
 constexpr double kAspect = 16.0 / 9.0;
 bool g_vk = false;  // the swapchain presenter draws the window
+std::string g_fps_painted;  // the FPS text last drawn in the GDI window (empty: none)
 
 void presenter_resized() {
 #if SHSM_HAVE_VULKAN
@@ -164,6 +165,7 @@ void draw_notice(HDC dc, int px, int py, int pw, int ph) {
 // The FPS counter (core/notice.h) in the picture's top-left corner, as the Vulkan presenter draws it.
 void draw_fps(HDC dc, int px, int py, int pw, int ph) {
   const std::string text = fps_text();
+  g_fps_painted = text;
   if (text.empty() || ph <= 0) return;
   static HFONT font = nullptr;
   static int font_px = 0;
@@ -237,9 +239,10 @@ LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         for (auto& p : g_frame.rgba) p = (p & 0xFF00FF00u) | ((p & 0xFF) << 16) | ((p >> 16) & 0xFF);  // RGBA -> BGRA
         InvalidateRect(hwnd, nullptr, FALSE);
       }
-      // The GDI window is only repainted for new frames; while the counter is on, repaint it at the
-      // timer's pace too so the number follows the frames (about 4 changes a second).
-      else if (!g_vk && fps_on() && !g_frame.rgba.empty()) InvalidateRect(hwnd, nullptr, FALSE);
+      // The GDI window is only repainted for new frames; while the counter is on, repaint it when
+      // the number to show differs from the one on screen (about 4 changes a second), so a paused
+      // game does not repaint the window at every timer tick.
+      else if (!g_vk && fps_on() && !g_frame.rgba.empty() && fps_text() != g_fps_painted) InvalidateRect(hwnd, nullptr, FALSE);
       return 0;
     case WM_PAINT:
       if (g_vk) {

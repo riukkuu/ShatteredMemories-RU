@@ -221,9 +221,14 @@ struct App {
       if (auto b = a->second.find(s.key); b != a->second.end()) return b->second;
     return s.def;
   }
-  void save() {
+  bool save() {
     std::string err;
-    if (!no_save && !st::save(paths.user + "/settings.ini", values, &err)) say(err, kRed);
+    if (no_save) return true;
+    if (!st::save(paths.user + "/settings.ini", values, &err)) {
+      say(err, kRed);
+      return false;
+    }
+    return true;
   }
   void change(int i, int dir) {
     const st::Setting& s = st::table()[size_t(i)];
@@ -302,16 +307,16 @@ struct App {
             st::tr("Управление", "Controls"), st::tr("Выход", "Quit")};
   }
   // The language of everything: the menus here, the set-up's lines and the game's text and font.
-  void apply_language(const std::string& lang, bool persist) {
+  // false: the choice could not be written to settings.ini (the error is shown).
+  bool apply_language(const std::string& lang, bool persist) {
     st::set_language(lang);
     _putenv_s("SHSM_LANG", st::english() ? "en" : "ru");
-    if (persist) {
-      values["launcher"]["language"] = st::english() ? "en" : "ru";
-      save();
-    }
+    if (!persist) return true;
+    values["launcher"]["language"] = st::english() ? "en" : "ru";
+    return save();
   }
   void toggle_language() {
-    apply_language(st::english() ? "ru" : "en", true);
+    if (!apply_language(st::english() ? "ru" : "en", true)) return;  // the error toast stays
     say(st::english() ? "Language: English" : "Язык: русский", kLight, 3);
   }
   void go(Page p) {
@@ -807,15 +812,29 @@ int previews(App& app, const std::string& dir) {
   shot("home");
   app.go(Page::Settings);
   shot("settings");
-  app.sel = 10;
+  // Rows are chosen by their key: the table's order is not part of the picture names.
+  auto pick = [&](const char* key) {
+    const auto& t = st::table();
+    for (int i = 0; i < int(t.size()); ++i)
+      if (!std::strcmp(t[size_t(i)].key, key)) {
+        app.sel = i;
+        return;
+      }
+    ++bad;
+    std::printf("FAILED no setting %s\n", key);
+  };
+  pick("prompts_device");
   shot("settings_device");
-  app.sel = 8;
+  pick("delay");
   shot("settings_delay");
-  app.sel = 7;
+  pick("mute");
   shot("settings_sound");
-  app.sel = 4;
+  pick("show_fps");
+  shot("settings_fps");
+  pick("aniso");
   shot("settings_aniso");
-  app.sel = 9, app.pad_used = true;
+  pick("mouse_sensitivity");
+  app.pad_used = true;
   shot("settings_slider_xbox");
   app.go(Page::Controls);
   shot("controls_xbox");

@@ -2,8 +2,11 @@
 #include "core/settings.h"
 
 #include <algorithm>
+#include <atomic>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 
@@ -12,15 +15,21 @@ namespace fs = std::filesystem;
 namespace shsm::settings {
 
 namespace {
-bool g_en = false;
+std::atomic<bool> g_en{false};
 }
 
-bool english() { return g_en; }
-void set_language(const std::string& lang) { g_en = lang == "en" || lang == "EN" || lang == "English" || lang == "english"; }
-const char* tr(const char* ru, const char* en) { return g_en ? en : ru; }
-const char* label(const Setting& s) { return g_en ? s.label_en : s.label; }
-const char* help(const Setting& s) { return g_en ? s.help_en : s.help; }
-const char* choice_label(const Choice& c) { return g_en ? c.label_en : c.label; }
+bool english() { return g_en.load(std::memory_order_relaxed); }
+// "en", "EN", "English", " en " ... are English; anything else is Russian.
+void set_language(const std::string& lang) {
+  std::string s;
+  for (const char c : lang)
+    if (!std::isspace(static_cast<unsigned char>(c))) s += char(std::tolower(static_cast<unsigned char>(c)));
+  g_en.store(s == "en" || s == "eng" || s == "english", std::memory_order_relaxed);
+}
+const char* tr(const char* ru, const char* en) { return english() ? en : ru; }
+const char* label(const Setting& s) { return english() ? s.label_en : s.label; }
+const char* help(const Setting& s) { return english() ? s.help_en : s.help; }
+const char* choice_label(const Choice& c) { return english() ? c.label_en : c.label; }
 
 const std::vector<Setting>& table() {
   static const std::vector<Choice> kOnOff = {{"1", "Вкл.", "On", "1"}, {"0", "Выкл.", "Off", "0"}};
@@ -249,6 +258,23 @@ int selftest(const std::string& dir) {
     defs &= s.choices.empty() ? std::atof(s.def) >= s.min && std::atof(s.def) <= s.max
                               : std::any_of(s.choices.begin(), s.choices.end(), [&](const Choice& c) { return std::string(c.value) == s.def; });
   check(defs, "every default is one of the choices");
+  bool texts = true;
+  for (const Setting& s : table()) {
+    texts &= s.label && *s.label && s.label_en && *s.label_en && s.help && *s.help && s.help_en && *s.help_en;
+    for (const Choice& c : s.choices) texts &= c.label && *c.label && c.label_en && *c.label_en;
+  }
+  check(texts, "every setting and every choice has Russian and English text");
+  const bool was_en = english();
+  set_language("ru");
+  const bool ru_ok = !english() && !std::strcmp(tr("да", "yes"), "да") && !std::strcmp(label(table()[0]), table()[0].label) &&
+                     !std::strcmp(help(table()[0]), table()[0].help) && !std::strcmp(choice_label(table()[0].choices[0]), table()[0].choices[0].label);
+  set_language(" EN ");  // any case and spaces
+  const bool en_ok = english() && !std::strcmp(tr("да", "yes"), "yes") && !std::strcmp(label(table()[0]), table()[0].label_en) &&
+                     !std::strcmp(help(table()[0]), table()[0].help_en) && !std::strcmp(choice_label(table()[0].choices[0]), table()[0].choices[0].label_en);
+  set_language("de");
+  const bool other_ok = !english();
+  set_language(was_en ? "en" : "ru");
+  check(ru_ok && en_ok && other_ok, "language switch: tr, label, help, choice_label; any case; anything else is Russian");
   return bad ? 1 : 0;
 }
 
