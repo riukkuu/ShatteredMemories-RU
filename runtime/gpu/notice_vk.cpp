@@ -339,7 +339,7 @@ void fps_record(VkCommandBuffer cmd, VkImage dst, VkFormat fmt, int px, int py, 
     return;
   }
   const NoticeMask& m = fps_mask(text, ph);
-  const int mg = notice_margin_px(ph);
+  const int mg = fps_margin_px(ph);
   mask_record(cmd, dst, m, px + mg, py + mg);
 }
 

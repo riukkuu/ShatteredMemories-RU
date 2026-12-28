@@ -24,9 +24,12 @@ const NoticeMask& notice_mask(const std::string& text, int pic_h);
 // Text height and margin from the picture's corner for a picture pic_h pixels high.
 int notice_text_px(int pic_h);
 int notice_margin_px(int pic_h);
+// The FPS counter is smaller than a notice: its own height and margin.
+int fps_text_px(int pic_h);
+int fps_margin_px(int pic_h);
 
 // The FPS counter (video/show_fps, SHSM_SHOW_FPS=1, F10 while playing): the presented frames per
-// second, drawn in the picture's top-left corner like the notices. fps_frame() is called by the
+// second, drawn in the picture's top-left corner in a smaller size than the notices. fps_frame() is called by the
 // presenter for every frame it shows; fps_text() is "" when the counter is off or has no frames yet.
 bool fps_on();
 void fps_toggle();

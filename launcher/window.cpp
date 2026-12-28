@@ -167,7 +167,7 @@ void draw_fps(HDC dc, int px, int py, int pw, int ph) {
   if (text.empty() || ph <= 0) return;
   static HFONT font = nullptr;
   static int font_px = 0;
-  const int th = notice_text_px(ph);
+  const int th = fps_text_px(ph);
   if (!font || font_px != th) {
     if (font) DeleteObject(font);
     font = CreateFontW(-th, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
@@ -175,7 +175,7 @@ void draw_fps(HDC dc, int px, int py, int pw, int ph) {
     font_px = th;
   }
   HGDIOBJ old = SelectObject(dc, font);
-  const int mg = notice_margin_px(ph), r = std::max(1, th / 20);
+  const int mg = fps_margin_px(ph), r = std::max(1, th / 20);
   const int x = px + mg + r, y = py + mg + r;
   SetBkMode(dc, TRANSPARENT);
   SetTextColor(dc, RGB(10, 10, 10));

@@ -35,11 +35,10 @@ std::wstring widen(const std::string& s) {
   return w;
 }
 
-void build(NoticeMask& m, const std::string& text, int pic_h) {
+void build(NoticeMask& m, const std::string& text, int pic_h, int th) {
   m = {};
   m.text = text;
   m.pic_h = pic_h;
-  const int th = notice_text_px(pic_h);
   const int r = std::max(1, int(std::lround(th / 20.0)));  // outline radius
   const std::wstring wt = widen(text);
   HDC dc = CreateCompatibleDC(nullptr);
@@ -103,6 +102,9 @@ void build(NoticeMask& m, const std::string& text, int pic_h) {
 
 int notice_text_px(int pic_h) { return std::max(14, int(std::lround(pic_h * 0.03))); }
 int notice_margin_px(int pic_h) { return std::max(8, int(std::lround(pic_h * 0.035))); }
+// The FPS counter: 1.6 % of the picture's height (17 px at 1080 lines, 35 px at 2160), so it stays out of the way.
+int fps_text_px(int pic_h) { return std::max(10, int(std::lround(pic_h * 0.016))); }
+int fps_margin_px(int pic_h) { return std::max(6, int(std::lround(pic_h * 0.018))); }
 
 void notice_show(const std::string& text, double seconds) {
   std::lock_guard<std::mutex> lk(g_mu);
@@ -118,7 +120,7 @@ std::string notice_text() {
 
 const NoticeMask& notice_mask(const std::string& text, int pic_h) {
   // Called from one presenter thread at a time.
-  if (g_mask.text != text || g_mask.pic_h != pic_h) build(g_mask, text, pic_h);
+  if (g_mask.text != text || g_mask.pic_h != pic_h) build(g_mask, text, pic_h, notice_text_px(pic_h));
   return g_mask;
 }
 
@@ -167,7 +169,7 @@ std::string fps_text() {
 }
 
 const NoticeMask& fps_mask(const std::string& text, int pic_h) {
-  if (g_fps_mask.text != text || g_fps_mask.pic_h != pic_h) build(g_fps_mask, text, pic_h);
+  if (g_fps_mask.text != text || g_fps_mask.pic_h != pic_h) build(g_fps_mask, text, pic_h, fps_text_px(pic_h));
   return g_fps_mask;
 }
 
@@ -210,17 +212,18 @@ int selftest_notice(const std::string& dir) {
       continue;
     }
     size_t ftext = 0, foutline = 0;
+    const int fmg = fps_margin_px(ph);
     for (int y = 0; y < fm.h; ++y)
       for (int x = 0; x < fm.w; ++x) {
         const uint8_t v = fm.px[size_t(y) * fm.w + x];
         if (!v) continue;
         (v == 2 ? ftext : foutline)++;
-        img[size_t(mg + y) * pw + mg + x] = v == 2 ? 0xFFEBEBEBu : 0xFF0A0A0Au;
+        img[size_t(fmg + y) * pw + fmg + x] = v == 2 ? 0xFFEBEBEBu : 0xFF0A0A0Au;
       }
     const std::string fpath = dir + "/fps_" + std::to_string(ph) + ".png";
     write_png_rgba(fpath.c_str(), uint32_t(pw), uint32_t(ph), img.data());
     log_write(LogLevel::Info, "fps counter: %d lines: mask %d x %d (%zu text, %zu outline pixels) at (%d, %d) -> %s", ph, fm.w,
-              fm.h, ftext, foutline, mg, mg, fpath.c_str());
+              fm.h, ftext, foutline, fmg, fmg, fpath.c_str());
     if (ftext == 0 || foutline == 0) ++fails;
   }
   log_write(fails ? LogLevel::Error : LogLevel::Info, "notice self-test: %s", fails ? "FAIL" : "PASS");

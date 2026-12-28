@@ -455,20 +455,24 @@ struct App {
   void draw_settings(Canvas& c, float a) {
     header(c, st::tr("Параметры", "Settings"), a);
     const auto& t = st::table();
-    float y = 216;  // sixteen settings in three sections: the last row stays above the hints
+    // Sixteen settings in three sections. The selection band starts 29 px above a row and the section
+    // heading sits 40 px above its first row, so the heading is never under the band; the last row ends
+    // 23 px above the key hints.
+    float y = 216;
     std::string section;
     for (int i = 0; i < int(t.size()); ++i) {
       const st::Setting& s = t[size_t(i)];
       if (section != s.section) {
+        if (i) y += 6;  // more room before the next heading than between two rows
         section = s.section;
         c.text(0, section == "video" ? st::tr("ЭКРАН", "DISPLAY") : section == "sound" ? st::tr("ЗВУК", "SOUND") : st::tr("УПРАВЛЕНИЕ", "CONTROLS"), 160, y + 6, 20, with_alpha(kFaint, a), 0, 4);
-        y += 34;
+        y += 46;
       }
       const bool f = i == sel;
       if (f) {
         light(960, y);
-        c.fade(130, y - 30, 1090, 44, rgba(255, 244, 214, 0.12f * a), 0.0f, 0.3f, true);
-        c.panel(130, y - 30, 4, 44, with_alpha(kLight, a));
+        c.fade(130, y - 29, 1090, 40, rgba(255, 244, 214, 0.12f * a), 0.0f, 0.3f, true);
+        c.panel(130, y - 29, 4, 40, with_alpha(kLight, a));
       }
       c.text(0, st::label(s), 160, y, 28, with_alpha(f ? kLight : kText, a));
       const std::string v = value(s);
@@ -495,10 +499,10 @@ struct App {
         float hy = 340;
         for (const std::string& l : c.wrap(0, st::help(s), 25, 400)) c.text(0, l, 1326, hy, 25, with_alpha(kText, a)), hy += 35;
       }
-      hits.push_back({130, y - 28, 600, 40, kIdSetting + i});
-      hits.push_back({730, y - 28, 200, 40, kIdLess + i});
-      hits.push_back({930, y - 28, 290, 40, kIdMore + i});
-      y += 42;
+      hits.push_back({130, y - 29, 600, 40, kIdSetting + i});
+      hits.push_back({730, y - 29, 200, 40, kIdLess + i});
+      hits.push_back({930, y - 29, 290, 40, kIdMore + i});
+      y += 40;
     }
     hints(c, {{"Left / Right", "D-pad", "D-pad", st::tr("Изменить", "Change")}, {"R", "Y", "Triangle", st::tr("Сброс", "Defaults")}, {"Esc", "B", "Circle", st::tr("Назад", "Back")}});
   }
