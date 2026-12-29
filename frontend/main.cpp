@@ -405,7 +405,7 @@ struct App {
   void choose_disc(bool folder) {
     std::string disc;
     if (folder ? pick_folder(hwnd, st::tr("Извлечённый раздел DATA вашего диска (папка с sys и files)", "The extracted DATA partition of your disc (the folder with sys and files)"), &disc)
-               : pick_disc_image(hwnd, st::tr("Образ диска Silent Hill: Shattered Memories (Wii, PAL)", "Your disc image of Silent Hill: Shattered Memories (Wii, PAL)"), &disc)) {
+               : pick_disc_image(hwnd, st::tr("Образ диска Silent Hill: Shattered Memories (Wii, PAL или США)", "Your disc image of Silent Hill: Shattered Memories (Wii, PAL or USA)"), &disc)) {
       setup.start(paths, disc, pack, {true, true, true});  // the page says so
       sel = 0;
     }
@@ -562,8 +562,8 @@ struct App {
       const float body = failed ? 24 : 28, lh = failed ? 32 : 40;
       para(st::tr("Эта программа не содержит файлов игры. Она один раз превращает вашу копию в программу для Windows на этом ПК.",
                   "This program contains nothing from the game. It turns your own copy into a Windows program, on this PC, once."), kText, body, lh);
-      para(st::tr("Нужен PAL-диск версии Wii (SHLPA4): образ диска (ISO, RVZ, WBFS) или папка с извлечённым разделом Data Partition.",
-                  "You need the PAL disc of the Wii game (SHLPA4): a disc image (ISO, RVZ, WBFS), or the folder of its extracted Data Partition."), kText, body, lh);
+      para(st::tr("Нужен диск версии Wii — европейский (PAL, SHLPA4) или американский (США, R5WEA4): образ диска (ISO, RVZ, WBFS) или папка с извлечённым разделом Data Partition.",
+                  "You need the Wii disc — the European one (PAL, SHLPA4) or the American one (USA, R5WEA4): a disc image (ISO, RVZ, WBFS), or the folder of its extracted Data Partition."), kText, body, lh);
       para(st::tr("Игра компилируется на этом ПК. Установка скачивает недостающее в папку игры: компилятор и SDK Microsoft "
                   "(130 МБ) и инструмент Dolphin для дисков (20 МБ). Ничего не устанавливается в Windows. Выбор диска означает согласие с лицензиями Microsoft.",
                   "The game is compiled on this PC. The set-up downloads what is missing into the game's folder: Microsoft's compiler and SDK "

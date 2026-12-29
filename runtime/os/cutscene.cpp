@@ -16,6 +16,7 @@
 #include "gx/present.h"
 #include "hw/timebase.h"
 #include "os/guest_call.h"
+#include "os/title_symbols.h"
 
 namespace shsm::hle {
 namespace {
@@ -110,7 +111,7 @@ void cutscene_update(CPU& c, uint32_t s, uint32_t, uint32_t) {
   static double anim = 0;
   const uint32_t d = rd32(c, s);
   if (!d || d < 0x80000000) return;
-  const float clock = f32(c, s + 0x704), rate = f32(c, s + 0x6DC), dt = f32(c, 0x804938C0);
+  const float clock = f32(c, s + 0x704), rate = f32(c, s + 0x6DC), dt = f32(c, sym::CutsceneClock);
   const uint64_t now = hw::tb_now();
   if (s != cur || clock < prev) {
     cur = s;

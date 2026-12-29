@@ -4,10 +4,10 @@ Makes the playable game on this PC from the player's own disc (docs/PACKAGING.md
 
   powershell -ExecutionPolicy Bypass -File tools\setup.ps1 -Game <folder or disc image> [-Textures <HD texture pack>]
 
--Game is a disc image of the PAL disc (SHLPA4; ISO, RVZ, WBFS, CISO, GCZ, WIA), or its extracted DATA partition. Dolphin's
-own DolphinTool.exe reads the image: the one on this PC, or with -FetchDolphinTool one downloaded from dolphin-emu.org
-(20 MB, tools\toolchain.ps1). This project never decrypts and holds no keys. Without -Game the files kept from an earlier
-set-up are used (a rebuild after an update).
+-Game is a disc image of the PAL disc (SHLPA4) or the USA disc (R5WEA4; ISO, RVZ, WBFS, CISO, GCZ, WIA), or its
+extracted DATA partition. Dolphin's own DolphinTool.exe reads the image: the one on this PC, or with -FetchDolphinTool
+one downloaded from dolphin-emu.org (20 MB, tools\toolchain.ps1). This project never decrypts and holds no keys. Without
+-Game the files kept from an earlier set-up are used (a rebuild after an update).
 
 The game is compiled with the Visual Studio of this PC when it has all that is needed. Otherwise Microsoft's compiler and
 Windows SDK are downloaded into buildtools\ (tools\toolchain.ps1), which takes the two switches: they say that the player has
@@ -17,9 +17,10 @@ accepted Microsoft's licences, https://go.microsoft.com/fwlink/?LinkId=2327714 a
 unpacks to. What fits this game goes to gamedata\hd_textures.bin (docs/HD_TEXTURES.md); it can be added later too.
 
 Steps: find or fetch the build tools, copy the game files to gamedata\extracted\DATA, apply the Russian localization
-(localization\ru through tools\localize.ps1: translated strings and font, on the player's own files), build the
-recompiler, translate main.dol to C++ (generated\), compile the game (build\release\shsm_game.exe). Finished steps are
-not repeated.
+for that disc (localization\ru for SHLPA4, localization\ru_ntsc for R5WEA4, through tools\localize.ps1: translated
+strings and font, on the player's own files), build the recompiler, translate main.dol to C++ (generated\), compile
+the game (build\release\shsm_game.exe) for that disc's title config (tools\recomp\config\<id>). Finished steps are not
+repeated. Another disc chosen later replaces the kept files and the build.
 Output: "progress <0-1> <text>" lines, "wrong-input game <reason>" when the files are not the right game, the reason
 last when it stops. Exit codes: 0 done, 1 stopped, 2 a licence is not accepted.
 #>
@@ -36,8 +37,11 @@ $Data = Join-Path $Root 'gamedata'
 $Disc = Join-Path $Data 'extracted\DATA'
 $Ready = Join-Path $Data 'ready.txt'          # written last: a set-up that was cut short never looks finished
 $Copied = Join-Path $Data 'extracted\complete.txt'
+$TitleStamp = Join-Path $Data 'title.txt'     # which disc (SHLPA4, R5WEA4) the kept files are from
 $Tools = Join-Path $Root 'buildtools'
-$Config = Join-Path $Root 'tools\recomp\config\SHLPA4'
+$ConfigRoot = Join-Path $Root 'tools\recomp\config'
+$Titles = @('SHLPA4', 'R5WEA4')               # PAL and USA (NTSC-U): a folder tools\recomp\config\<id> and a title config each
+$GenDirs = @{ SHLPA4 = 'generated'; R5WEA4 = 'generated_ntsc' }  # the translated code of each disc (tools\build.ps1 -Title)
 $Exe = Join-Path $Root 'build\release\shsm_game.exe'
 $Version = (Get-Content -LiteralPath (Join-Path $Root 'VERSION') -TotalCount 1).Trim()
 
@@ -50,25 +54,38 @@ function Stop-Setup([string]$why, [int]$code = 1) { [Console]::Out.WriteLine($wh
 function Wrong-Input([string]$why, [string]$id = 'game') { [Console]::Out.WriteLine("wrong-input $id $why"); [Console]::Out.Flush(); exit 1 }
 function Sha1([string]$p) { (Get-FileHash -LiteralPath $p -Algorithm SHA1).Hash.ToLowerInvariant() }
 
-# "<sha1> <size> <path>": hashes only
-$want = foreach ($l in Get-Content -LiteralPath (Join-Path $Config 'extract_sha1.txt')) {
-    if ($l -match '^([0-9a-fA-F]{40})\s+(\d+)\s+(.+)$') {
-        [pscustomobject]@{ sha = $Matches[1].ToLowerInvariant(); size = [int64]$Matches[2]; path = $Matches[3].Trim() }
+# What one disc needs: $Title, $Config, $want (its files), $dol, $total, $LocPatch and $AltSha (the localized hashes).
+function Use-Title([string]$id) {
+    $script:Title = $id
+    $script:Config = Join-Path $ConfigRoot $id
+    # "<sha1> <size> <path>": hashes only
+    $script:want = foreach ($l in Get-Content -LiteralPath (Join-Path $Config 'extract_sha1.txt')) {
+        if ($l -match '^([0-9a-fA-F]{40})\s+(\d+)\s+(.+)$') {
+            [pscustomobject]@{ sha = $Matches[1].ToLowerInvariant(); size = [int64]$Matches[2]; path = $Matches[3].Trim() }
+        }
     }
-}
-$dol = $want | Where-Object { $_.path -eq 'sys/main.dol' } | Select-Object -First 1
-$total = [double](($want | Measure-Object size -Sum).Sum)
-
-# The localized files (localization\ru) are accepted as game files too, so an installed set-up is not redone.
-$LocPatch = Join-Path $Root 'localization\ru\patch.json'
-$AltSha = @{}
-if (Test-Path -LiteralPath $LocPatch -PathType Leaf) {
-    $locManifest = Get-Content -LiteralPath $LocPatch -Raw -Encoding UTF8 | ConvertFrom-Json
-    foreach ($lf in $locManifest.files) { $AltSha[$lf.path] = @($lf.vanilla_sha1, $lf.patched_sha1) }
+    $script:dol = $want | Where-Object { $_.path -eq 'sys/main.dol' } | Select-Object -First 1
+    $script:total = [double](($want | Measure-Object size -Sum).Sum)
+    # The Russian localization patch of this disc: a folder under localization\ whose patch.json names the disc in
+    # "game" (without the field: the PAL one). The localized files are accepted as game files too, so an installed
+    # set-up is not redone.
+    $script:LocPatch = ''
+    foreach ($d in @(Get-ChildItem -LiteralPath (Join-Path $Root 'localization') -Directory -ErrorAction SilentlyContinue | Sort-Object Name)) {
+        $p = Join-Path $d.FullName 'patch.json'
+        if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { continue }
+        $m = Get-Content -LiteralPath $p -Raw -Encoding UTF8 | ConvertFrom-Json
+        $g = if ($m.PSObject.Properties.Name -contains 'game') { "$($m.game)" } else { 'SHLPA4' }
+        if ($g -eq $id) { $script:LocPatch = $p; break }
+    }
+    $script:AltSha = @{}
+    if ($LocPatch) {
+        $locManifest = Get-Content -LiteralPath $LocPatch -Raw -Encoding UTF8 | ConvertFrom-Json
+        foreach ($lf in $locManifest.files) { $AltSha[$lf.path] = @($lf.vanilla_sha1, $lf.patched_sha1) }
+    }
 }
 function Test-GameHash($f, [string]$sha) { ($sha -eq $f.sha) -or ($AltSha.ContainsKey($f.path) -and ($AltSha[$f.path] -contains $sha)) }
 function Apply-Localization([double]$at) {
-    if (-not (Test-Path -LiteralPath $LocPatch -PathType Leaf)) { return }
+    if (-not $LocPatch) { return }
     Progress $at (T 'Русская локализация' 'Russian localization')
     $ErrorActionPreference = 'Continue'
     $say = @(& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'localize.ps1') -Dir $Disc -Patch $LocPatch 2>&1 | ForEach-Object { "$_" })
@@ -77,6 +94,81 @@ function Apply-Localization([double]$at) {
     if ($code) { Stop-Setup (T "Русская локализация не применилась: $($say -join ' ')" "The Russian localization could not be applied: $($say -join ' ')") }
     foreach ($l in $say) { if ($l) { [Console]::Out.WriteLine($l) } }
 }
+
+# The id of a disc image, from its header: stored as it is in every format but GCZ, at 0 (ISO), 0x58 (WIA, RVZ), 0x200
+# (WBFS), 0x8000 (CISO), with the Wii's magic number 0x18 after its start (Dolphin's docs/WiaAndRvz.md, WiiBrew).
+# '' if it is not one.
+function Get-ImageId([string]$path) {
+    try {
+        $head = New-Object byte[] 0x8020
+        $f = [IO.File]::Open($path, 'Open', 'Read', 'ReadWrite')
+        try { [void]$f.Read($head, 0, $head.Length) } finally { $f.Dispose() }
+        foreach ($at in 0, 0x58, 0x200, 0x8000) {
+            if ([BitConverter]::ToString($head, $at + 0x18, 4) -eq '5D-1C-9E-A3') { return [Text.Encoding]::ASCII.GetString($head, $at, 6) }
+        }
+    } catch {}
+    return ''
+}
+# The id of an extracted DATA folder: sys\boot.bin's, else the hash of sys\main.dol against the known discs.
+function Get-FolderId([string]$dir) {
+    $boot = Join-Path $dir 'sys\boot.bin'
+    if (Test-Path -LiteralPath $boot) { return [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($boot), 0, 6) }
+    $dolPath = Join-Path $dir 'sys\main.dol'
+    if (Test-Path -LiteralPath $dolPath) {
+        $sha = Sha1 $dolPath
+        foreach ($t in $Titles) {
+            foreach ($l in Get-Content -LiteralPath (Join-Path $ConfigRoot "$t\extract_sha1.txt")) {
+                if ($l -match '^([0-9a-fA-F]{40})\s+\d+\s+sys/main\.dol\s*$' -and $Matches[1].ToLowerInvariant() -eq $sha) { return $t }
+            }
+        }
+    }
+    return ''
+}
+# The disc the kept files (gamedata) are from; '' if there are none or they are not known.
+function Get-InstalledTitle {
+    if (Test-Path -LiteralPath $TitleStamp -PathType Leaf) {
+        $t = (Get-Content -LiteralPath $TitleStamp -TotalCount 1).Trim()
+        if ($Titles -contains $t) { return $t }
+    }
+    if (Test-Path -LiteralPath $Copied -PathType Leaf) {  # a set-up from before title.txt: complete.txt holds the disc's main.dol hash
+        $sha = (Get-Content -LiteralPath $Copied -TotalCount 1).Trim()
+        foreach ($t in $Titles) {
+            foreach ($l in Get-Content -LiteralPath (Join-Path $ConfigRoot "$t\extract_sha1.txt")) {
+                if ($l -match '^([0-9a-fA-F]{40})\s+\d+\s+sys/main\.dol\s*$' -and $Matches[1].ToLowerInvariant() -eq $sha) { return $t }
+            }
+        }
+    }
+    return ''
+}
+function Test-DiscId([string]$id) {
+    if ($Titles -notcontains $id) { Wrong-Input (T "Это диск $id. Игре нужен диск Silent Hill: Shattered Memories для Wii: PAL (SHLPA4) или США (R5WEA4)." "This is the disc $id. The game needs the Wii disc of Silent Hill: Shattered Memories: PAL (SHLPA4) or USA (R5WEA4).") }
+}
+
+# --- which disc: the one chosen now, else the kept one (a rebuild) ---
+if ($Game -and -not (Test-Path -LiteralPath $Game)) { Wrong-Input (T "По пути $Game ничего нет." "There is nothing at $Game.") }
+$haveFiles = (Test-Path -LiteralPath $Copied) -and (Test-Path -LiteralPath (Join-Path $Disc 'sys\main.dol'))
+$keptTitle = if ($haveFiles) { Get-InstalledTitle } else { '' }
+$given = ''
+if ($Game -and (Test-Path -LiteralPath $Game)) {
+    if (Test-Path -LiteralPath $Game -PathType Leaf) { $given = Get-ImageId $Game }
+    else {
+        $probe = (Resolve-Path -LiteralPath $Game).ProviderPath
+        $d0 = @($probe, (Join-Path $probe 'DATA'), (Split-Path -Parent $probe)) |
+            Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $_ 'sys\main.dol')) } | Select-Object -First 1
+        if ($d0) { $given = Get-FolderId $d0 }
+    }
+}
+if ($given) { Test-DiscId $given }  # a wrong disc is refused before anything is downloaded or built
+$Title = if ($Titles -contains $given) { $given } elseif ($keptTitle) { $keptTitle } else { 'SHLPA4' }
+if ($Titles -contains $given -and $haveFiles -and $keptTitle -and $given -ne $keptTitle) {
+    # the other disc: the kept files are the set-up's own copy under gamedata, they go, and the game is built anew
+    Remove-Item -LiteralPath $Ready -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $Copied -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $TitleStamp -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $Disc) { Remove-Item -LiteralPath $Disc -Recurse -Force }
+    $haveFiles = $false
+}
+Use-Title $Title
 
 # --- the player's HD texture pack ---
 $Tool = Join-Path $Root 'build\release\shsm_recomp.exe'
@@ -107,14 +199,18 @@ function Test-Textures {
         $ErrorActionPreference = 'Stop'
         if ($code) { Wrong-Input (T 'Windows не смогла прочитать этот архив. Распакуйте его сами и выберите папку или откажитесь от HD-текстур.' 'Windows could not read this archive. Unpack it yourself and choose the folder, or leave the HD textures out.') 'textures' }
     }
+    # The disc's texture hashes (XXH64 of each texture's first level, as in Dolphin's file names). A title without
+    # the list yet takes the pack's own files: shsm_recomp textures reads them and says if it is not a pack.
     $known = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-    foreach ($l in [IO.File]::ReadAllLines((Join-Path $Config 'texture_hashes.txt'))) { if ($l[0] -ne '#') { [void]$known.Add($l) } }
+    $list = Join-Path $Config 'texture_hashes.txt'
+    $hasList = Test-Path -LiteralPath $list -PathType Leaf
+    if ($hasList) { foreach ($l in [IO.File]::ReadAllLines($list)) { if ($l[0] -ne '#') { [void]$known.Add($l) } } }
     $named = $plain = $fits = $other = 0
     foreach ($n in $names) {
         if ($n -notmatch '(?:^|[\\/])tex1_\d+x\d+_(?:m_)?([0-9a-f]{16})_(?:[0-9a-f]{16}_)?(\d{1,2})\.(\w+)$') { continue }
         if ($Matches[3] -ne 'dds') { $other++; continue }
         $named++
-        if ([int]$Matches[2] -lt 4) { $plain++ } elseif ($known.Contains($Matches[1])) { $fits++ }
+        if ([int]$Matches[2] -lt 4) { $plain++ } elseif (-not $hasList -or $known.Contains($Matches[1])) { $fits++ }
     }
     if (-not $named) {
         if ($other) { Wrong-Input (T 'Файлы этого HD-пака — не .dds. Установка читает паки из .dds DXT5 (BC3), а не PNG.' 'The files of this HD texture pack are not .dds files. The set-up reads packs of DXT5 (BC3) .dds files, not PNG.') 'textures' }
@@ -164,7 +260,9 @@ Test-Textures
 
 # --- already done? ---
 $haveFiles = (Test-Path -LiteralPath $Copied) -and (Test-Path -LiteralPath (Join-Path $Disc 'sys\main.dol'))
-if ($haveFiles -and (Test-Path -LiteralPath $Exe) -and (Test-Path -LiteralPath $Ready) -and
+# an image whose header says no id (GCZ keeps it compressed): only Dolphin's tool can tell which disc it is
+$unknownImage = $Game -and (Test-Path -LiteralPath $Game -PathType Leaf) -and -not $given
+if ($haveFiles -and -not $unknownImage -and (Test-Path -LiteralPath $Exe) -and (Test-Path -LiteralPath $Ready) -and
     (Get-Content -LiteralPath $Ready -TotalCount 1).Trim() -eq $Version) {
     Apply-Localization 0.5
     Import-Textures 0.5
@@ -175,22 +273,11 @@ Remove-Item -LiteralPath $Ready -ErrorAction SilentlyContinue
 if ($Textures -and -not (Test-Path -LiteralPath $HdFile)) { Test-Space (Get-Item -LiteralPath $Textures) }  # before the long part
 
 # --- the disc image: what can be said about it before anything is downloaded ---
-function Test-DiscId([string]$id) {
-    if ($id -ne 'SHLPA4') { Wrong-Input (T "Это диск $id. Игре нужен PAL-диск Silent Hill: Shattered Memories, SHLPA4." "This is the disc $id. The game needs the PAL disc of Silent Hill: Shattered Memories, SHLPA4.") }
-}
 $byHand = T 'Или извлеките диск сами: в Dolphin откройте Properties, Filesystem, щёлкните правой кнопкой по Data Partition и выберите Extract Entire Partition. Затем выберите эту папку.' 'Or extract the disc yourself: in Dolphin, Properties, Filesystem, right-click Data Partition, Extract Entire Partition. Then choose that folder.'
 $dolphin = $null
-if ($Game -and -not $haveFiles) {
+if ($Game -and (-not $haveFiles -or $unknownImage)) {
     if (-not (Test-Path -LiteralPath $Game)) { Wrong-Input (T "По пути $Game ничего нет." "There is nothing at $Game.") }
     if (Test-Path -LiteralPath $Game -PathType Leaf) {
-        # the disc's header is stored as it is in every format but GCZ: at 0 (ISO), 0x58 (WIA, RVZ), 0x200 (WBFS), 0x8000
-        # (CISO), with the Wii's magic number 0x18 after its start (Dolphin's docs/WiaAndRvz.md, WiiBrew)
-        $head = New-Object byte[] 0x8020
-        $f = [IO.File]::Open($Game, 'Open', 'Read', 'ReadWrite')
-        try { [void]$f.Read($head, 0, $head.Length) } finally { $f.Dispose() }
-        foreach ($at in 0, 0x58, 0x200, 0x8000) {
-            if ([BitConverter]::ToString($head, $at + 0x18, 4) -eq '5D-1C-9E-A3') { Test-DiscId ([Text.Encoding]::ASCII.GetString($head, $at, 6)); break }
-        }
         if ($env:SHSM_TOOLCHAIN -ne 'download') {
             $dolphin = @($env:DOLPHIN_TOOL, (Get-Command DolphinTool -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source),
                          "$env:ProgramFiles\Dolphin-x64\DolphinTool.exe", "$env:ProgramFiles\Dolphin\DolphinTool.exe",
@@ -232,7 +319,7 @@ if ((Test-Toolchain $Tools) -or -not $installed) {
 }
 
 # --- 2. the game files ---
-if ($Game -and -not $haveFiles) {
+if ($Game -and (-not $haveFiles -or $unknownImage)) {
     New-Item -ItemType Directory -Force $Data | Out-Null
     $free = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($Data)).AvailableFreeSpace
     if ($free -lt $total + 4GB) {
@@ -248,7 +335,18 @@ if ($Game -and -not $haveFiles) {
         }
         $m = & $dolphin header -i $Game | Select-String -Pattern '^Game ID:\s*(\S+)' | Select-Object -First 1
         if (-not $m) { Wrong-Input (T "Инструмент Dolphin не может прочитать этот файл как образ диска. Возможно, он повреждён или недокачан." "Dolphin's disc tool cannot read this file as a disc image. It may be damaged or cut short.") }
-        Test-DiscId $m.Matches[0].Groups[1].Value
+        $id = $m.Matches[0].Groups[1].Value
+        Test-DiscId $id
+        if ($id -ne $Title) {
+            # the header alone did not tell the disc (GCZ): it is the other one, the kept files go and its own are used
+            Remove-Item -LiteralPath $Ready -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $Copied -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $TitleStamp -ErrorAction SilentlyContinue
+            if (Test-Path -LiteralPath $Disc) { Remove-Item -LiteralPath $Disc -Recurse -Force }
+            $haveFiles = $false
+            Use-Title $id
+            $Title = $id
+        }
         Progress 0.10 (T 'Извлечение диска. Это может занять несколько минут' 'Extracting the disc. This can take a few minutes')
         $tmp = Join-Path $Data 'extract_tmp'  # ours: what a cancelled run left goes first
         if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
@@ -261,11 +359,8 @@ if ($Game -and -not $haveFiles) {
         Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $_ 'sys\main.dol')) } | Select-Object -First 1
     if (-not $dir) { Wrong-Input (T 'В этой папке нет sys\main.dol. Выберите извлечённый раздел Data Partition — папку, в которой есть "sys" и "files".' 'This folder has no sys\main.dol. Choose the extracted Data Partition: the folder that holds "sys" and "files".') }
     $boot = Join-Path $dir 'sys\boot.bin'
-    if (Test-Path -LiteralPath $boot) {
-        $id = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($boot), 0, 6)
-        if ($id -ne 'SHLPA4') { Wrong-Input (T "Это $id. Игре нужен PAL-диск Silent Hill: Shattered Memories, SHLPA4." "This is $id. The game needs the PAL disc of Silent Hill: Shattered Memories, SHLPA4.") }
-    }
-    if (-not (Test-GameHash $dol (Sha1 (Join-Path $dir 'sys\main.dol')))) { Wrong-Input (T 'sys\main.dol не от PAL-диска (SHLPA4) или был изменён.' 'sys\main.dol is not the one of the PAL disc (SHLPA4), or it was changed.') }
+    if (Test-Path -LiteralPath $boot) { Test-DiscId ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($boot), 0, 6)) }
+    if (-not (Test-GameHash $dol (Sha1 (Join-Path $dir 'sys\main.dol')))) { Wrong-Input (T "sys\main.dol не от диска $Title или был изменён." "sys\main.dol is not the one of the disc $Title, or it was changed.") }
     foreach ($f in $want) {
         $i = Get-Item -LiteralPath (Join-Path $dir $f.path) -ErrorAction SilentlyContinue
         if (-not $i -or $i.Length -ne $f.size) { Wrong-Input (T "Файла $($f.path) нет или он недокачан. Извлеките весь раздел Data Partition заново." "$($f.path) is missing or cut short. Extract the whole Data Partition again.") }
@@ -281,17 +376,18 @@ if ($Game -and -not $haveFiles) {
             # what was extracted here is moved: no second copy of 3.5 GB
             if ($tmp) { Move-Item -LiteralPath (Join-Path $dir $f.path) -Destination $to -Force }
             else { Copy-Item -LiteralPath (Join-Path $dir $f.path) -Destination $to -Force }
-            if (-not (Test-GameHash $f (Sha1 $to))) { Wrong-Input (T "Файл $($f.path) отличается от файла с PAL-диска: дамп или извлечение повреждены." "$($f.path) differs from the PAL disc's: the dump or the extraction is damaged.") }
+            if (-not (Test-GameHash $f (Sha1 $to))) { Wrong-Input (T "Файл $($f.path) отличается от файла с диска $Title`: дамп или извлечение повреждены." "$($f.path) differs from the disc $Title's: the dump or the extraction is damaged.") }
         }
         $done += $f.size
     }
     if (Test-Path -LiteralPath (Join-Path $Data 'extract_tmp')) { Remove-Item -LiteralPath (Join-Path $Data 'extract_tmp') -Recurse -Force }
     Set-Content -LiteralPath $Copied -Value $dol.sha -Encoding ascii
+    Set-Content -LiteralPath $TitleStamp -Value $Title -Encoding ascii
 } elseif (-not $haveFiles) {
     Wrong-Input (T 'Файлов игры ещё нет. Выберите образ диска или извлечённый раздел Data Partition.' 'The game files are not here yet. Choose your disc image, or its extracted Data Partition.')
 }
 
-# --- the Russian localization: translated strings and font, on the player's own PAL files ---
+# --- the Russian localization: translated strings and font, on the player's own files (PAL only so far) ---
 Apply-Localization 0.20
 
 # --- 3 to 5. build ---
@@ -304,7 +400,7 @@ Set-Content -LiteralPath $log -Value (T "установка $Version, поток
 function Build([string]$target, [double]$from, [double]$to, [string]$text) {
     Progress $from $text
     $ErrorActionPreference = 'Continue'
-    & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'build.ps1') -Config Release -Jobs $Jobs -Target $target @buildArgs 2>&1 |
+    & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'build.ps1') -Config Release -Jobs $Jobs -Target $target -Title $Title @buildArgs 2>&1 |
         ForEach-Object {
             $l = "$_"
             Add-Content -LiteralPath $log -Value $l -Encoding utf8
@@ -326,10 +422,10 @@ Progress 0.25 (T 'Трансляция кода игры' 'Translating the game 
 $ErrorActionPreference = 'Continue'
 & (Join-Path $Root 'build\release\shsm_recomp.exe') icon (Join-Path $Disc 'files\opening.bnr') (Join-Path $Data 'icon.ico') 2>&1 | ForEach-Object { Add-Content -LiteralPath $log -Value "$_" -Encoding utf8 }
 $ErrorActionPreference = 'Stop'
-$gen = Join-Path $Root 'generated'
+$gen = Join-Path $Root $GenDirs[$Title]
 $genStamp = Join-Path $gen 'complete.txt'
 $tool = Join-Path $Root 'build\release\shsm_recomp.exe'
-$key = "$(Sha1 $tool) $($dol.sha) $(Sha1 (Join-Path $Config 'analysis.txt')) $(Sha1 (Join-Path $Config 'hle.txt'))"
+$key = "$(Sha1 $tool) $($dol.sha) $(Sha1 (Join-Path $Config 'analysis.txt')) $(Sha1 (Join-Path $Config 'hle.txt')) $(Sha1 (Join-Path $Config 'symbols.txt')) $(Sha1 (Join-Path $Config 'title.txt'))"
 if (-not (Test-Path -LiteralPath $genStamp) -or (Get-Content -LiteralPath $genStamp -TotalCount 1) -ne $key) {
     if (Test-Path -LiteralPath $genStamp) { Remove-Item -LiteralPath $genStamp }
     & $tool generate (Join-Path $Disc 'sys\main.dol') (Join-Path $Config 'analysis.txt') (Join-Path $Config 'hle.txt') $gen | Add-Content -LiteralPath $log -Encoding utf8

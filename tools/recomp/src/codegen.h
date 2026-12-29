@@ -27,6 +27,10 @@ struct CodegenConfig {
   // Title addresses for the runtime (symbols.txt next to hle.txt): emitted as shsm::sym::<name>.
   std::map<std::string, uint32_t> symbols;
   bool load_symbols(const std::string& path, std::string* err);
+  // Per-title constants that are not addresses (title.txt next to hle.txt: "<name> <literal>", a quoted
+  // string or an integer): emitted into title_values.h as shsm::title::<name>.
+  std::vector<std::pair<std::string, std::string>> title_values;
+  bool load_title(const std::string& path, std::string* err);
   bool poll_backedges = true;  // interrupt safe points at loop back-edges
 };
 

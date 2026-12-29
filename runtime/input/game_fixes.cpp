@@ -12,12 +12,14 @@
 #include "core/log.h"
 #include "cpu/guest.h"
 #include "input/input.h"
+#include "os/title_symbols.h"
 
 namespace shsm::hle {
 namespace {
-constexpr uint32_t kBranch = 0x80009E74, kBranchWas = 0x4181FFD4;
-constexpr uint32_t kData = 0x804596C0;  // u8 connected; + 8 samples[16]; + 0xB08 samples held; + 0xB0C new ones
-constexpr uint32_t kSamples = kData + 8, kSize = 0xB0, kCount = 16;
+constexpr uint32_t kBranchWas = 0x4181FFD4;
+const uint32_t kBranch = sym::PointerBranch, kData = sym::PointerData;
+// At kData: u8 connected; + 8 samples[16]; + 0xB08 samples held; + 0xB0C new ones
+constexpr uint32_t kSamples = 8, kSize = 0xB0, kCount = 16, kHeld = 0xB08, kNew = 0xB0C;
 void pointer_rest(CPU& c);
 }  // namespace
 
@@ -33,10 +35,10 @@ void pointer_history(CPU& c, uint32_t, uint32_t, uint32_t) {
   }();
   static uint8_t newest[kSize];  // slot 0 as the last call left it
   if (!on || rd8(c, kData) == 0) return;
-  const uint32_t held = rd32(c, kData + 0xB08), n = rd32(c, kData + 0xB0C);
+  const uint32_t held = rd32(c, kData + kHeld), n = rd32(c, kData + kNew);
   if (n == 0) return;
-  if (n < kCount && held > n) std::memcpy(host(kSamples + n * kSize), newest, kSize);
-  std::memcpy(newest, host(kSamples), kSize);
+  if (n < kCount && held > n) std::memcpy(host(kData + kSamples + n * kSize), newest, kSize);
+  std::memcpy(newest, host(kData + kSamples), kSize);
 }
 
 // fn_800D5A88 turns the object of a memento, found in the world or taken out of the box in the pause menu, by the
@@ -54,10 +56,10 @@ void memento_shown(CPU&, uint32_t, uint32_t, uint32_t) { input::memento_shown();
 // An obstacle to pull down behind him is chosen by 0x8005ADB8 (+0x1464, the way to swing at +0x1468: 1 left, 2 right, away from
 // the side it stands on). The flag at +0x88 pulls it (0x8017E660).
 bool throw_input(CPU& c) {
-  constexpr uint32_t kFlags = 0x804591F0u + 0x70u;
+  const uint32_t kFlags = sym::ThrowFlags + 0x70u;
   static const bool on = [&] {
-    const bool same = rd32(c, 0x8005E308) == 0x886E0070 && rd32(c, 0x8005E384) == 0x880E0073;  // reads the first and last flag
-    if (!same) log_write(LogLevel::Error, "throws: 0x8005E308 is not the code this fix is for: off");
+    const bool same = rd32(c, sym::ThrowCheck1) == 0x886E0070 && rd32(c, sym::ThrowCheck2) == 0x880E0073;  // reads the first and last flag
+    if (!same) log_write(LogLevel::Error, "throws: 0x%08X is not the code this fix is for: off", sym::ThrowCheck1);
     return same;
   }();
   const uint32_t player = c.r[3];
@@ -76,8 +78,8 @@ bool throw_input(CPU& c) {
     was_caught = now;
   }
   static const bool on2 = [&] {
-    const bool same = rd32(c, 0x8005F458) == 0x880E0075 && rd32(c, 0x8005FD50) == 0x880E0088;
-    if (!same) log_write(LogLevel::Error, "throws: 0x8005F458 is not the code this fix is for: off");
+    const bool same = rd32(c, sym::ThrowCheck3) == 0x880E0075 && rd32(c, sym::ThrowCheck4) == 0x880E0088;
+    if (!same) log_write(LogLevel::Error, "throws: 0x%08X is not the code this fix is for: off", sym::ThrowCheck3);
     return same;
   }();
   static uint32_t was_obstacle = 0;
@@ -108,12 +110,12 @@ void pointer_rest(CPU& c) {
   static uint8_t pos[kPosEnd - kPos], seen = 0;
   static bool was = false;
   const bool now = input::dial_grabbed();
-  if (now && !was) std::memcpy(pos, host(kSamples + kPos), sizeof pos), seen = rd8(c, kSamples + kSeen);
+  if (now && !was) std::memcpy(pos, host(kData + kSamples + kPos), sizeof pos), seen = rd8(c, kData + kSamples + kSeen);
   was = now;
   if (!now) return;
   for (uint32_t i = 0; i < kCount; ++i) {
-    std::memcpy(host(kSamples + i * kSize + kPos), pos, sizeof pos);
-    *host(kSamples + i * kSize + kSeen) = seen;
+    std::memcpy(host(kData + kSamples + i * kSize + kPos), pos, sizeof pos);
+    *host(kData + kSamples + i * kSize + kSeen) = seen;
   }
 }
 }  // namespace

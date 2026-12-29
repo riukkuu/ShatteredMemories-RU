@@ -17,6 +17,8 @@
 #include "input/wiimote.h"
 #include "ios/ios.h"
 #include "os/interrupts.h"
+#include "os/title.h"
+#include "os/title_symbols.h"
 
 namespace shsm::ios {
 namespace {
@@ -502,7 +504,8 @@ Adapter* g_bt = nullptr;
 // The game's controller library (fn_8027FC80) turns a remote off after some minutes without a button, to save its
 // batteries. This one has none: 0 minutes, which the library takes as never. SHSM_REMOTE_SLEEP=<minutes>: a test.
 void keep_awake(CPU& c) {
-  constexpr uint32_t kMinutes = 0x8052CEAE, kRead = 0x8027FD24, kReadIs = 0x880DCA0E;  // lbz r0, kMinutes
+  const uint32_t kMinutes = sym::RemoteSleepMinutes, kRead = sym::RemoteSleepRead;  // lbz r0, kMinutes
+  constexpr uint32_t kReadIs = title::kRemoteSleepReadInstr;
   static const bool same = [&] {
     const bool s = rd32(c, kRead) == kReadIs;
     if (!s) log_write(LogLevel::Error, "BT: 0x%08X is not the code this is for: an idle remote goes to sleep", kRead);

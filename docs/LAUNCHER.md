@@ -13,11 +13,11 @@ and Windows' own Bahnschrift font, with nothing from the game.
 Mouse, keyboard, Xbox and PlayStation controllers all work in the menus. F11 switches fullscreen.
 
 The **RU | EN** button at the top right (or the **L** key) switches the language of everything at once: the menus and
-hints here, the set-up's lines and the game's text and font (the Russian localization or the original English files of
-the PAL disc). The choice is kept in `settings.ini` (`[launcher] language=ru|en`) and passed to the game at start, so
-the game, its F1 page and its hints come up in the same language. Nothing is rewritten on disk for the switch: the
-localization patch and the original PAL bytes it replaces (`localization\ru\*_orig.bin`) are spliced into the files as
-the game reads them.
+hints here, the set-up's lines and the game's text, font and pictures (the Russian localization or the original English
+files of the disc). The choice is kept in `settings.ini` (`[launcher] language=ru|en`) and passed to the game at start,
+so the game, its F1 page and its hints come up in the same language. Nothing is rewritten on disk for the switch: the
+localization patch (`localization\ru` for the PAL disc, `localization\ru_ntsc` for the USA disc) and the original disc
+bytes it replaces (`*_orig.bin`) are spliced into the files as the game reads them.
 
 ## Command line
 

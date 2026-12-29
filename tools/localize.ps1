@@ -1,12 +1,12 @@
 ﻿<#
-Applies the Russian localization patch (localization\ru) to the player's own extracted PAL files:
+Applies a Russian localization patch (localization\ru for the PAL disc SHLPA4, a folder with "game" in its patch.json
+for another disc) to the player's own extracted files:
 
-  powershell -ExecutionPolicy Bypass -File tools\localize.ps1 -Dir gamedata\extracted\DATA
+  powershell -ExecutionPolicy Bypass -File tools\localize.ps1 -Dir gamedata\extracted\DATA [-Patch localization\ru\patch.json]
 
-Only the bytes of the two compressed Russian string tables in files\data.arc and of the compressed FontEUR
-payload inside sys\main.dol are written, at the same offsets and sizes as on the PAL disc. The files are checked
-by SHA1 first: a file that is neither the pristine PAL one nor the already localized one is left untouched.
-Steps: check all files, write, check the result. Exit codes: 0 applied or already applied, 1 not applied.
+Only the bytes the patch lists (translated string tables, font) are written, at the same offsets and sizes as on that
+disc. The files are checked by SHA1 first: a file that is neither the pristine disc's one nor the already localized one
+is left untouched. Steps: check all files, write, check the result. Exit codes: 0 applied or already applied, 1 not applied.
 #>
 param([Parameter(Mandatory = $true)][string]$Dir, [string]$Patch = '')
 $ErrorActionPreference = 'Stop'
@@ -20,11 +20,12 @@ function Sha1([string]$p) { (Get-FileHash -LiteralPath $p -Algorithm SHA1).Hash.
 
 if (-not (Test-Path -LiteralPath $Patch -PathType Leaf)) { Fail (T "Русификатор не найден: $Patch" "The Russian localization patch was not found: $Patch") }
 $manifest = Get-Content -LiteralPath $Patch -Raw -Encoding UTF8 | ConvertFrom-Json
+$game = if ($manifest.PSObject.Properties.Name -contains 'game') { "$($manifest.game)" } else { 'SHLPA4' }
 $here = Split-Path -Parent (Resolve-Path -LiteralPath $Patch).ProviderPath
 if (-not (Test-Path -LiteralPath $Dir -PathType Container)) { Fail (T "Папка с файлами игры не найдена: $Dir" "The folder with the game files was not found: $Dir") }
 $Dir = (Resolve-Path -LiteralPath $Dir).ProviderPath
 
-# The patch's own files: the Russian bytes, and the original PAL bytes that the game puts back for English
+# The patch's own files: the Russian bytes, and the original disc's bytes that the game puts back for English
 # (runtime/core/localization.cpp). A patch without the originals cannot switch the game to English.
 foreach ($f in $manifest.files) {
     foreach ($w in $f.writes) {
@@ -43,10 +44,10 @@ foreach ($f in $manifest.files) {
     $path = Join-Path $Dir ($f.path -replace '/', '\')
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { Fail (T "Нет файла $($f.path). Извлеките диск заново и повторите установку." "$($f.path) is missing. Extract the disc again and repeat the set-up.") }
     $item = Get-Item -LiteralPath $path
-    if ($item.Length -ne [int64]$f.size) { Fail (T "Файл $($f.path) не того размера: это не PAL-диск SHLPA4 или файл повреждён. Ничего не изменено." "$($f.path) is not the right size: this is not the PAL disc SHLPA4, or the file is damaged. Nothing was changed.") }
+    if ($item.Length -ne [int64]$f.size) { Fail (T "Файл $($f.path) не того размера: это не диск $game или файл повреждён. Ничего не изменено." "$($f.path) is not the right size: this is not the disc $game, or the file is damaged. Nothing was changed.") }
     $sha = Sha1 $path
     if ($sha -eq $f.patched_sha1) { $plan += @{ f = $f; path = $path; todo = $false }; continue }
-    if ($sha -ne $f.vanilla_sha1) { Fail (T "Файл $($f.path) не от PAL-диска SHLPA4 (или уже изменён чем-то другим). Ничего не изменено." "$($f.path) is not from the PAL disc SHLPA4 (or was already changed by something else). Nothing was changed.") }
+    if ($sha -ne $f.vanilla_sha1) { Fail (T "Файл $($f.path) не от диска $game (или уже изменён чем-то другим). Ничего не изменено." "$($f.path) is not from the disc $game (or was already changed by something else). Nothing was changed.") }
     foreach ($w in $f.writes) {
         $blob = Join-Path $here $w.blob
         if (-not (Test-Path -LiteralPath $blob -PathType Leaf)) { Fail (T "Повреждён русификатор: нет файла $($w.blob)." "The localization patch is damaged: $($w.blob) is missing.") }
@@ -74,6 +75,6 @@ foreach ($p in $plan) {
     if ((Sha1 $p.path) -ne $f.patched_sha1) { Fail (T "После записи хеш $($f.path) не совпал. Извлеките диск заново и повторите установку." "After writing, the hash of $($f.path) did not match. Extract the disc again and repeat the set-up.") }
     $changed++
 }
-if ($changed) { [Console]::Out.WriteLine((T "локализация: русский текст и шрифт применены (файлов изменено: $changed)" "localization: Russian text and font applied (files changed: $changed)")) }
+if ($changed) { [Console]::Out.WriteLine((T "локализация: русская версия применена (файлов изменено: $changed)" "localization: the Russian version was applied (files changed: $changed)")) }
 else { [Console]::Out.WriteLine((T 'локализация: уже применена' 'localization: already applied')) }
 exit 0

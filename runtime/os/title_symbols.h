@@ -1,6 +1,7 @@
 // Title addresses the runtime needs (tools/recomp/config/<title>/symbols.txt, emitted by the
 // recompiler into generated/title_symbols.cpp). A name missing from the title config is a link
-// error, not a silent zero. Only SDK / OS addresses live here until game hooks are mapped.
+// error, not a silent zero: the SDK / OS addresses, then the game globals and hooks the runtime
+// patches, reads or calls.
 #pragma once
 #include <cstdint>
 
@@ -14,6 +15,15 @@ extern const uint32_t RunQueue, RunQueueBits, RunQueueHint, Reschedule, SwitchTh
 extern const uint32_t DBInit, OSExceptionInit, __OSDispatchInterrupt, __OSInterruptInit, __OSSetInterruptHandler, __OSUnmaskInterrupts,
     DecrementerExceptionCallback, __OSInitAlarm, OSCreateAlarm, OSSetAlarm, __AIClockInit;
 extern const uint32_t WPADChannelBlocks, WPADDecryptExtension, WPADExtAddTable, WPADExtXorTable;
+// Game globals, class descriptors and hooked functions (runtime/input, runtime/os).
+extern const uint32_t Ui, MotionObject, CanvasClass, ButtonClass, TextClass, HintTableSlot;
+extern const uint32_t UiPageOffset, UiPhoneOffset;  // fields of the object sym::Ui points to (not addresses)
+extern const uint32_t MenuButtonEnter, MenuButtonLeave, MenuButtonClick, MenuCanvasGone, MenuCanvasGone2;
+extern const uint32_t PointerBranch, PointerData, ThrowFlags;
+extern const uint32_t ThrowCheck1, ThrowCheck2, ThrowCheck3, ThrowCheck4;
+extern const uint32_t ClockMinStep, GraphicsWaitSet, GraphicsWaitLeft;
+extern const uint32_t RemoteSleepMinutes, RemoteSleepRead;
+extern const uint32_t SnowTest, SnowList, SnowRasterExt, CutsceneClock;
 }  // namespace shsm::sym
 
 namespace shsm::os {

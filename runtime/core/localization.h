@@ -1,8 +1,9 @@
-// The game's text and font for the language chosen in the launcher (settings::english).
-// The Russian patch (localization/ru: Metallist's translation and font) and the original PAL bytes
-// have the same sizes, so they can be swapped in memory: nothing in gamedata is changed.
-//   data.arc  two compressed string tables  (read through ios/disc.cpp)
-//   main.dol  compressed FontEUR payload    (read into guest memory by load_dol)
+// The game's text, font and pictures for the language chosen in the launcher (settings::english).
+// The Russian patch (localization/ru for the PAL disc SHLPA4, localization/ru_ntsc for the USA disc R5WEA4:
+// Metallist's translation, font and translated warning screens) and the original disc's bytes have the same
+// sizes, so they can be swapped in memory: nothing in gamedata is changed.
+//   data.arc  compressed string tables (and, on R5WEA4, compressed pictures)  (read through ios/disc.cpp)
+//   main.dol  compressed FontEUR payload                                     (read into guest memory by load_dol)
 #pragma once
 #include <cstdint>
 #include <string>

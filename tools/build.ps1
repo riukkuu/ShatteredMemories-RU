@@ -1,11 +1,15 @@
 # Configure and build inside the VS developer shell (clang-cl + Ninja from the VS install).
-#   tools\build.ps1 [-Config Debug|Release] [-Jobs N] [-Target shsm_game] [-Tools folder]
+#   tools\build.ps1 [-Config Debug|Release] [-Jobs N] [-Target shsm_game] [-Tools folder] [-Title SHLPA4|R5WEA4]
 # -Tools: the folder tools\toolchain.ps1 filled, instead of Visual Studio.
+# -Title: the disc the game is built for: its title config (tools\recomp\config\<id>) and its translated code
+# (generated\ for the PAL disc SHLPA4, generated_ntsc\ for the USA disc R5WEA4). Without it the build folder keeps
+# the disc it was configured for.
 param(
   [ValidateSet('Debug', 'Release', 'Trace')][string]$Config = 'Debug',
   [int]$Jobs = 6,
   [string]$Target = '',
-  [string]$Tools = ''
+  [string]$Tools = '',
+  [ValidateSet('', 'SHLPA4', 'R5WEA4')][string]$Title = ''
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -38,7 +42,13 @@ try {
     Remove-Item $cache
     $files | ForEach-Object { Remove-Item -LiteralPath $_.DirectoryName -Recurse -Force }
   }
-  cmake --preset $preset
+  $configure = @('--preset', $preset)
+  if ($Title) {
+    # both discs are built into the same folder: setup and the launcher expect build\<config>\shsm_game.exe
+    $genDir = if ($Title -eq 'R5WEA4') { 'generated_ntsc' } else { 'generated' }
+    $configure += "-DSHSM_TITLE_CONFIG=$Title", "-DSHSM_GENERATED_DIR=$root\$genDir"
+  }
+  cmake @configure
   if ($LASTEXITCODE) { throw "configure failed ($LASTEXITCODE)" }
   $buildArgs = @('--build', '--preset', $preset, '--parallel', $Jobs)
   if ($Target) { $buildArgs += @('--target', $Target) }

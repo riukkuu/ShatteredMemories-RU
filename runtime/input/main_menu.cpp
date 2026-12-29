@@ -19,13 +19,15 @@
 #include "cpu/guest.h"
 #include "input/input.h"
 #include "input/ru_font.h"
+#include "os/title_symbols.h"
 
 namespace shsm::input {
 namespace {
-constexpr uint32_t kUi = 0x8052BAD0, kPageAt = 0x15BC;  // the menus' object; in it: the page that is up
 constexpr uint32_t kPage = 0xCBE17BFC, kPlay = 0x7CE9FE11, kOptions = 0xA942CDCD;  // UI_MainMenu and its two buttons
-constexpr uint32_t kCanvasClass = 0x803F5ED0, kButtonClass = 0x803F5CA0, kTextClass = 0x803F5DB8;
-constexpr uint32_t kTextPlay = 0xAB50F90B, kTexts = 0x806B478C;  // hint_texts.cpp
+const uint32_t kPageAt = sym::UiPageOffset;  // in sym::Ui, the menus' object: the page that is up (PAL 0x15BC, NTSC-U 0x15B4)
+constexpr uint32_t kTextPlay = 0xAB50F90B;  // "Play Game" in the hint texts table (hint_texts.cpp)
+const uint32_t kUi = sym::Ui, kCanvasClass = sym::CanvasClass, kButtonClass = sym::ButtonClass, kTextClass = sym::TextClass;
+const uint32_t kTexts = sym::HintTableSlot;
 
 constexpr uint32_t kRoom = kMainMenuRoom;  // up to 0x80003000
 constexpr uint32_t kButton = kRoom, kCanvas = kButton + 0xB0, kPart = kCanvas + 0x70, kPartSize = 0x90, kParts = 3;
@@ -90,9 +92,11 @@ uint32_t line_of(CPU& c, uint32_t canvas, uint32_t name) {
 }
 
 bool code_is_known(CPU& c) {
-  const bool same = rd32(c, kButtonClass + 0x54) == 0x8010EDF4 && rd32(c, kButtonClass + 0x58) == 0x8010EE88 &&
-                    rd32(c, kButtonClass + 0x5C) == 0x8010F0C4 && rd32(c, kCanvasClass + 0x2C) == 0x801096D0 &&
-                    rd32(c, kCanvasClass + 0x30) == 0x8010F934;
+  const bool same = rd32(c, sym::ButtonClass + 0x54) == sym::MenuButtonEnter &&
+                    rd32(c, sym::ButtonClass + 0x58) == sym::MenuButtonLeave &&
+                    rd32(c, sym::ButtonClass + 0x5C) == sym::MenuButtonClick &&
+                    rd32(c, sym::CanvasClass + 0x2C) == sym::MenuCanvasGone &&
+                    rd32(c, sym::CanvasClass + 0x30) == sym::MenuCanvasGone2;
   if (!same) log_write(LogLevel::Error, "main menu: not the classes this is for: no line to quit");
   return same;
 }
@@ -114,6 +118,7 @@ void main_menu(CPU& c) {
     request_quit();
   }
   if (g_lit) wr32(c, kArrow + 0x44, ++g_lit / 10 % 2);  // blinks as fast as the game's arrows
+  if (!kTexts) return;  // no hint texts table of this title known (symbols.txt): no name to copy
   const uint32_t ui = rd32(c, kUi);
   if (!in_memory(ui)) return;
   const uint32_t page = rd32(c, ui + kPageAt);

@@ -67,7 +67,8 @@ function(shsm_shader list name source version)
 endfunction()
 
 # The built-in material table (ray-traced reflections): the per-title text file as a string literal.
-set(SHSM_MATERIALS_TXT "${CMAKE_SOURCE_DIR}/tools/recomp/config/SHLPA4/materials.txt")
+set(SHSM_TITLE_CONFIG "SHLPA4" CACHE STRING "Title config directory under tools/recomp/config (SHLPA4 PAL, R5WEA4 NTSC-U)")
+set(SHSM_MATERIALS_TXT "${CMAKE_SOURCE_DIR}/tools/recomp/config/${SHSM_TITLE_CONFIG}/materials.txt")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${SHSM_MATERIALS_TXT}")
 file(READ "${SHSM_MATERIALS_TXT}" SHSM_MATERIALS_TEXT)
 file(WRITE "${SHSM_SHADER_GEN}/materials_table.h" "R\"shsmmat(${SHSM_MATERIALS_TEXT})shsmmat\"
@@ -195,6 +196,8 @@ add_dependencies(shsm_runtime shsm_shaders)
 # --- Generated guest code (git-ignored, produced from your own DOLs) ------------------------
 set(SHSM_GENERATED_DIR "${CMAKE_SOURCE_DIR}/generated" CACHE PATH "Recompiler output")
 file(GLOB SHSM_GENERATED_SOURCES CONFIGURE_DEPENDS "${SHSM_GENERATED_DIR}/*.cpp")
+# generated/title_values.h (the disc's constants, runtime/os/title.h) is included by the runtime.
+target_include_directories(shsm_runtime PUBLIC "${SHSM_GENERATED_DIR}")
 
 if(SHSM_GENERATED_SOURCES)
   add_library(shsm_guest STATIC ${SHSM_GENERATED_SOURCES})

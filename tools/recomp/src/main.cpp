@@ -126,13 +126,22 @@ int cmd_generate(const char* dol_path, const char* cfg_path, const char* hle_pat
     std::fprintf(stderr, "shsm_recomp: %s\n", err.c_str());
     return 1;
   }
-  {  // symbols.txt beside hle.txt (title addresses for the runtime), optional
+  {  // symbols.txt and title.txt beside hle.txt (title addresses and constants for the runtime), optional
     std::string sym = hle_path;
     auto slash = sym.find_last_of("/\\");
-    sym = (slash == std::string::npos ? std::string() : sym.substr(0, slash + 1)) + "symbols.txt";
+    const std::string dir = slash == std::string::npos ? std::string() : sym.substr(0, slash + 1);
+    sym = dir + "symbols.txt";
     if (FILE* f = std::fopen(sym.c_str(), "r")) {
       std::fclose(f);
       if (!gcfg.load_symbols(sym, &err)) {
+        std::fprintf(stderr, "shsm_recomp: %s\n", err.c_str());
+        return 1;
+      }
+    }
+    const std::string title = dir + "title.txt";
+    if (FILE* f = std::fopen(title.c_str(), "r")) {
+      std::fclose(f);
+      if (!gcfg.load_title(title, &err)) {
         std::fprintf(stderr, "shsm_recomp: %s\n", err.c_str());
         return 1;
       }

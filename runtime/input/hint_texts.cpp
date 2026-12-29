@@ -14,10 +14,11 @@
 #include "cpu/guest.h"
 #include "input/input.h"
 #include "input/ru_font.h"
+#include "os/title_symbols.h"
 
 namespace shsm::input {
 namespace {
-constexpr uint32_t kTable = 0x806B478C;                        // the address of the table
+const uint32_t kTable = sym::HintTableSlot;                    // the address of the table (0: none known)
 constexpr uint32_t kRoom = 0x80001800, kRoomEnd = kMainMenuRoom;  // free
 constexpr uint32_t kHolds[] = {0x354DAE90, 0xECD1DEA7, 0x35A8A6F6, 0xB6CF4214, 0xE0431C86, 0x355026A7, 0x093F8735};
 constexpr uint32_t kTilt = 0x8AC564BC;   // the picture beside "Tilt"
@@ -65,7 +66,7 @@ void hint_texts(CPU& c) {
   }();
   static uint32_t room_used = 0;  // 0: not looked at yet
   static uint32_t mark = 0;       // the entry that shows whether this table is done
-  if (!on || room_used > kRoomEnd) return;
+  if (!on || !kTable || room_used > kRoomEnd) return;
   const uint32_t table = rd32(c, kTable);
   if (!in_memory(table) || (table & 3) || rd32(c, table) != 2) return;
   const uint32_t n = rd32(c, table + 4);

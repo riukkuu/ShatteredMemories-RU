@@ -40,3 +40,34 @@ WPADDecryptExtension 0x8028B790
 WPADChannelBlocks 0x804F3170
 WPADExtXorTable 0x92C
 WPADExtAddTable 0x924
+# Game globals and hooks the runtime reads or calls (runtime/os/title_symbols.h).
+Ui 0x8052BAD0
+# Offsets inside the object sym::Ui points to: the menu page that is up, the phone's mode.
+UiPageOffset 0x15BC
+UiPhoneOffset 0x6AC
+MotionObject 0x8052AF00
+CanvasClass 0x803F5ED0
+ButtonClass 0x803F5CA0
+TextClass 0x803F5DB8
+HintTableSlot 0x806B478C
+MenuButtonEnter 0x8010EDF4
+MenuButtonLeave 0x8010EE88
+MenuButtonClick 0x8010F0C4
+MenuCanvasGone 0x801096D0
+MenuCanvasGone2 0x8010F934
+PointerBranch 0x80009E74
+PointerData 0x804596C0
+ThrowFlags 0x804591F0
+ThrowCheck1 0x8005E308
+ThrowCheck2 0x8005E384
+ThrowCheck3 0x8005F458
+ThrowCheck4 0x8005FD50
+ClockMinStep 0x80530834
+GraphicsWaitSet 0x802AFBDC
+GraphicsWaitLeft 0x8052D034
+RemoteSleepMinutes 0x8052CEAE
+RemoteSleepRead 0x8027FD24
+SnowTest 0x80095724
+SnowList 0x8052B4A0
+SnowRasterExt 0x8052D070
+CutsceneClock 0x804938C0

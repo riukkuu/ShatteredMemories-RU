@@ -1,0 +1,15 @@
+# Per-title constants of the disc (not addresses: those are in symbols.txt): <name> <value>, a quoted
+# string or an integer. Emitted into generated/title_values.h as shsm::title::<name>.
+kGameId "R5WEA4"
+kTitleId 0x0001000052355745
+kDataPartitionOffset 0x0F800000
+kIos 53
+kIosVersionWord 0x0035161F
+kIosBuildDateWord 0x00030110
+kSysconfNickname "Harry"
+kDefaultTvFormat 0
+kWpadDecryptHash 0xCD6A237F965BE7FD
+kWpadXorLoad 0xA0
+kWpadAddLoad 0xAC
+kDspAxImageHash 0x4E002B028F797CB2
+kRemoteSleepReadInstr 0x880DC9CE

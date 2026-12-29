@@ -2,7 +2,7 @@
 
 [Русская версия](README.ru.md)
 
-**A Russian fork** of the static recompilation of Silent Hill: Shattered Memories (Wii, PAL) for Windows. It is based on
+**A Russian fork** of the static recompilation of Silent Hill: Shattered Memories (Wii, PAL and USA) for Windows. It is based on
 [VictorMarcinschi/ShatteredMemories](https://github.com/VictorMarcinschi/ShatteredMemories) (MIT); this fork as a whole
 is distributed under GPL-3.0. The original project, with its full description, screenshots and documentation, lives
 there — everything that is not listed below is its work, unchanged.
@@ -18,10 +18,16 @@ sound, saves and modern controls takes the console's place.
   the language of the menus, all 16 settings with their descriptions, the controls and set-up pages, hints and dialogs —
   and with them the game's own text and font. The choice is kept in `settings.ini` (`[launcher] language=ru|en`) and
   passed to the game at start.
-- **Russian localization of the game** by **Metallist** (translated text and a Cyrillic font), shipped as a small patch
-  `localization\ru` (~240 KB, strings and font only, no game files). The set-up applies it to your own PAL files; it can
-  also be applied by hand with `tools\localize.ps1`. English is the original text and font of the PAL disc: the game
-  splices the needed bytes into its files in memory as it reads them, so the language switches instantly both ways.
+- **Both Wii discs: the European one (PAL, SHLPA4) and the American one (USA, R5WEA4)**: the launcher and the set-up
+  recognise either disc image or extracted Data Partition, check its files against its own title config
+  (`tools\recomp\config\<id>`) and build the game for it. The disc used is kept in `gamedata\title.txt`; choosing the
+  other disc replaces the kept files and builds the game anew.
+- **Russian localization of the game** by **Metallist** (translated text, a Cyrillic font and, for the USA disc, the
+  translated warning screens), shipped as a small patch without any game files: `localization\ru` for the PAL disc
+  (~240 KB) and `localization\ru_ntsc` for the USA disc (~1.7 MB). The set-up applies the one of your disc to your own
+  files; it can also be applied by hand with `tools\localize.ps1`. English is the original text, font and screens of
+  the disc: the game splices the needed bytes into its files in memory as it reads them, so the language switches
+  instantly both ways.
 - **FPS counter**: the "FPS Counter" setting in the launcher, or **F10** while playing; the frame rate is drawn in the
   top-left corner of the picture.
 - **The port's own text in both languages**: the F1 controls help, the in-game stick hints and the
@@ -46,7 +52,8 @@ sound, saves and modern controls takes the console's place.
 </tr>
 </table>
 
-**No game files are included.** You need your own PAL disc (SHLPA4).
+**No game files are included.** You need your own Wii disc of the game: the European one (PAL, SHLPA4) or the American
+one (USA, R5WEA4).
 
 ## How to play
 
@@ -62,16 +69,17 @@ Settings, saves and logs are in `userdata\` beside the program ([docs/LAUNCHER.m
 
 ## Russian localization
 
-The game's text is translated by **Metallist** (translation and font). The repository holds only the patch, not the
-game's files: two compressed Russian string tables for `files\data.arc` and the compressed `FontEUR` payload for
-`sys\main.dol`, at the same offsets and sizes as on the PAL disc. The set-up applies it automatically after extracting
-your disc; by hand:
+The game's text is translated by **Metallist** (translation and font). The repository holds only the patches, not the
+game's files. For the European disc (`localization\ru`): two compressed Russian string tables for `files\data.arc` and
+the compressed `FontEUR` payload for `sys\main.dol`, at the same offsets and sizes as on the PAL disc. For the American
+disc (`localization\ru_ntsc`): the same kind of patch for the USA files, plus 17 translated warning and safety screens
+inside `files\data.arc`. The set-up applies the patch of your disc automatically after extracting it; by hand:
 
 ```
 powershell -ExecutionPolicy Bypass -File tools\localize.ps1 -Dir gamedata\extracted\DATA
 ```
 
-Details: [localization/ru/README.md](localization/ru/README.md).
+Details: [localization/ru/README.md](localization/ru/README.md), [localization/ru_ntsc/README.md](localization/ru_ntsc/README.md).
 
 ## State
 
@@ -88,6 +96,6 @@ The documentation comes from the original project and is in English:
 
 The fork as a whole is under the GNU General Public License v3.0 ([LICENSE](LICENSE)). The original project
 (VictorMarcinschi/ShatteredMemories) and the code taken from it are MIT-licensed ([LICENSE-MIT](LICENSE-MIT)). The
-game's Russian translation and font (`localization/ru`) are the work of Metallist. The game, its name and its content
+game's Russian translation and font (`localization/ru`, `localization/ru_ntsc`) are the work of Metallist. The game, its name and its content
 belong to their owners; this project is not affiliated with them.
 Tools used: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

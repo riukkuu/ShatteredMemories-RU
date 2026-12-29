@@ -5,8 +5,8 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Ваш PAL-диск Silent Hill: Shattered Memories (Wii, SHLPA4): образ диска или извлечённый раздел Data Partition.",
-      "help": "ISO, RVZ, WBFS, CISO, GCZ или WIA, либо папка с sys и files. Установка проверяет каждый файл и сохраняет свою копию (3,5 ГБ).",
+      "label": "Ваш диск Silent Hill: Shattered Memories (Wii): PAL (SHLPA4) или США (R5WEA4) — образ диска или извлечённый раздел Data Partition.",
+      "help": "ISO, RVZ, WBFS, CISO, GCZ или WIA, либо папка с sys и files. Подходит европейский диск (SHLPA4) и американский (R5WEA4). Установка проверяет каждый файл и сохраняет свою копию (3,5 ГБ).",
       "formats": [
         {
           "type": "folder"
@@ -26,7 +26,8 @@
       "check": {
         "file": "sys/main.dol",
         "ids": [
-          "SHLPA4"
+          "SHLPA4",
+          "R5WEA4"
         ]
       },
       "dumps": [
@@ -921,7 +922,8 @@
     }
   ],
   "saves": [
-    "{data}/user/nand/title/00010000/53484c50/data"
+    "{data}/user/nand/title/00010000/53484c50/data",
+    "{data}/user/nand/title/00010000/52355745/data"
   ],
   "folders": {
     "game": [

@@ -1,18 +1,25 @@
 # Releases and the set-up
 
 A release is a zip: `ShatteredMemories.exe`, `recomplauncher.json`, the source, the compiled shaders
-(`prebuilt\shaders`), `tools\setup.ps1` and the Russian localization patch (`localization\ru`: translated strings and
-font only, about 240 KB, applied by `tools\localize.ps1`). It holds nothing from the game. The set-up makes the game on the player's PC:
+(`prebuilt\shaders`), `tools\setup.ps1` and the Russian localization patches (`localization\ru` for the PAL disc,
+`localization\ru_ntsc` for the USA disc: translated strings, font and pictures only, applied by `tools\localize.ps1`).
+It holds nothing from the game. Two discs are supported: the European one (PAL, `SHLPA4`) and the American one (USA,
+`R5WEA4`); each has its title config `tools\recomp\config\<id>` and its translated code (`generated\` for `SHLPA4`,
+`generated_ntsc\` for `R5WEA4`). The set-up makes the game on the player's PC:
 
 1. looks for Visual Studio (or its Build Tools) with C++, clang and CMake; without it, downloads the compiler (below);
-2. extracts the disc image with Dolphin's tool (below), checks every file against `tools/recomp/config/SHLPA4/extract_sha1.txt` (hashes only) and
-   keeps it in `gamedata\extracted\DATA`;
-3. applies `localization\ru` to the player's own `files\data.arc` and `sys\main.dol` (same offsets and sizes; the
-   localized hashes are accepted by the set-up, so it is not repeated);
-4. builds the recompiler and translates `main.dol` to C++ in `generated\`;
+2. tells the disc from the image's header (or `sys\boot.bin`, or the hash of `sys\main.dol`), extracts the disc image
+   with Dolphin's tool (below), checks every file against `tools/recomp/config/<id>/extract_sha1.txt` (hashes only) and
+   keeps it in `gamedata\extracted\DATA`; the disc used is written to `gamedata\title.txt`;
+3. applies `localization\ru` (PAL) or `localization\ru_ntsc` (USA) to the player's own `files\data.arc` and
+   `sys\main.dol` (same offsets and sizes; the localized hashes are accepted by the set-up, so it is not repeated);
+4. builds the recompiler and translates `main.dol` to C++ in `generated\` or `generated_ntsc\`;
 5. makes `gamedata\icon.ico` from the title logo in the disc's channel banner (`shsm_recomp icon`,
    `tools/recomp/src/icon.cpp`);
-6. compiles the translated code with the runtime, and that icon, to `build\release\shsm_game.exe`.
+6. compiles the translated code with the runtime, and that icon, to `build\release\shsm_game.exe` (`tools\build.ps1
+   -Title <id>` configures the build folder for that disc: `SHSM_TITLE_CONFIG` and `SHSM_GENERATED_DIR`).
+
+Choosing the other disc later replaces the kept files and the build (`gamedata\title.txt` tells which one is there).
 
 A player's own HD texture pack is converted along the way ([HD_TEXTURES.md](HD_TEXTURES.md)). Neither the pack nor
 `gamedata\hd_textures.bin` ever goes into a release.

@@ -34,6 +34,7 @@
 #include "input/controls_overlay.h"
 #include "input/pads.h"
 #include "os/threads.h"
+#include "os/title_symbols.h"
 
 namespace shsm::input {
 namespace {
@@ -159,7 +160,7 @@ void parse_script(const char* s, double at = 0.0) {
 
 // Dev ("motion <seconds>" live command): the game's own filtered motion samples, remote and Nunchuk, as
 // <run folder>/motion.txt: device, x, y, z, length of each. The game keeps the current frame's samples in two
-// queues (64 samples of 20 bytes per block) under the object at SDA 0x8052AF00, which its recognisers read.
+// queues (64 samples of 20 bytes per block) under the object at sym::MotionObject, which its recognisers read.
 int g_motion_ticks = 0;
 void motion_trace() {
   static FILE* f = nullptr;
@@ -171,7 +172,7 @@ void motion_trace() {
     return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3];
   };
   auto ok = [](uint32_t a) { return (a >= 0x80000000u && a < 0x81800000u) || (a >= 0x90000000u && a < 0x94000000u); };
-  const uint32_t obj = u(0x8052AF00u);
+  const uint32_t obj = u(sym::MotionObject);
   if (!f || !ok(obj)) return;
   for (int d = 0; d < 2; ++d) {
     const uint32_t q = obj + 0xC + 0x34 * d, map = u(q + 8), pos = u(q + 0x10), n = u(q + 0x18);
@@ -361,7 +362,7 @@ struct Throws {
   }
 };
 
-// A dial or knob is in the hand: the game sets this flag of its motion object (SDA 0x8052AF00) when one is
+// A dial or knob is in the hand: the game sets this flag of its motion object (sym::MotionObject) when one is
 // grabbed (0x80177FFC) and clears it when it is let go (0x80178528). Nothing else sets it.
 }  // namespace
 static uint32_t word_at(uint32_t a) {
@@ -370,14 +371,14 @@ static uint32_t word_at(uint32_t a) {
 }
 static bool is_object(uint32_t a) { return (a >= 0x80000000u && a < 0x817F0000u) || (a >= 0x90000000u && a < 0x93FF0000u); }
 bool dial_grabbed() {
-  const uint32_t obj = word_at(0x8052AF00u);
+  const uint32_t obj = word_at(sym::MotionObject);
   return is_object(obj) && *host(obj + 0x5139) == 1;
 }
 static bool memento_in_view() { return g_memento_tick && g_ticks - g_memento_tick < 15; }
-// The phone's mode, 0 while it is away: the interface (SDA 0x8052BAD0) keeps the last PhoneModeChanged (0x800EB0A8).
+// The phone's mode, 0 while it is away: the interface (sym::Ui) keeps the last PhoneModeChanged (0x800EB0A8).
 bool phone_out() {
-  const uint32_t ui = word_at(0x8052BAD0u);
-  return is_object(ui) && word_at(ui + 0x6AC) != 0;
+  const uint32_t ui = word_at(sym::Ui);
+  return is_object(ui) && word_at(ui + sym::UiPhoneOffset) != 0;
 }
 void memento_shown() { g_memento_tick = g_ticks; }
 uint32_t throw_wanted() {
