@@ -106,11 +106,14 @@ const Setting* find(const std::string& section, const std::string& key) {
   return nullptr;
 }
 
+// The launcher hands over paths as UTF-8 (its own strings are UTF-8 throughout), while the game's own arguments are in
+// the system's ANSI code page, like every other path the runtime opens (disc, NAND, log). load/save take the launcher's
+// UTF-8; apply() and the self-test, which get the game's --user argument, build native paths from it.
 static fs::path u8path(const std::string& s) { return fs::path(std::u8string(s.begin(), s.end())); }
 
-bool load(const std::string& path, Values* out) {
+static bool load_file(const fs::path& p, Values* out) {
   out->clear();
-  std::ifstream f(u8path(path), std::ios::binary);
+  std::ifstream f(p, std::ios::binary);
   if (!f) return false;
   std::string line, section;
   bool first = true;
@@ -133,9 +136,12 @@ bool load(const std::string& path, Values* out) {
   return true;
 }
 
-bool save(const std::string& path, const Values& v, std::string* err) {
+bool load(const std::string& path, Values* out) { return load_file(u8path(path), out); }
+
+static bool save_file(const fs::path& p, const std::string& shown, const Values& v, std::string* err) {
   std::error_code ec;
-  const fs::path p = u8path(path), tmp = u8path(path + ".tmp");
+  fs::path tmp = p;
+  tmp += ".tmp";
   fs::create_directories(p.parent_path(), ec);
   {
     std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
@@ -147,14 +153,16 @@ bool save(const std::string& path, const Values& v, std::string* err) {
     }
     f.flush();
     if (!f) {
-      if (err) *err = (g_en ? "cannot write " : "не удалось записать ") + path;
+      if (err) *err = (g_en ? "cannot write " : "не удалось записать ") + shown;
       return false;
     }
   }
   fs::rename(tmp, p, ec);
-  if (ec && err) *err = (g_en ? "cannot write " : "не удалось записать ") + path + ": " + ec.message();
+  if (ec && err) *err = (g_en ? "cannot write " : "не удалось записать ") + shown + ": " + ec.message();
   return !ec;
 }
+
+bool save(const std::string& path, const Values& v, std::string* err) { return save_file(u8path(path), path, v, err); }
 
 std::vector<std::pair<std::string, std::string>> to_env(const Values& v, std::vector<std::string>* notes) {
   std::vector<std::pair<std::string, std::string>> env;
@@ -202,7 +210,7 @@ std::string apply(const std::string& user_dir) {
   Values v;
   std::vector<std::string> notes;
   const std::string path = user_dir + "/settings.ini";
-  const bool found = load(path, &v);
+  const bool found = load_file(fs::path(user_dir) / "settings.ini", &v);
   std::string line = found ? "settings: " + path + ":" : "settings: no settings.ini, defaults:";
   for (const auto& [k, x] : to_env(v, &notes)) {
     const char* e = std::getenv(k.c_str());
@@ -231,13 +239,14 @@ int selftest(const std::string& dir) {
     bad += !ok;
   };
   const std::string p = dir + "/settings_test.ini";
+  const fs::path fp = fs::path(dir) / "settings_test.ini";
   Values v, w;
   v["video"]["resolution"] = "4k";
   v["video"]["fps"] = "120";
   v["controls"]["mouse_sensitivity"] = "1.5";
   v["keys"]["run"] = "Shift|Mouse4";
   std::string err;
-  check(save(p, v, &err) && load(p, &w) && v == w, "written and read back");
+  check(save_file(fp, p, v, &err) && load_file(fp, &w) && v == w, "written and read back");
   std::vector<std::string> notes;
   auto env = to_env(w, &notes);
   auto get = [&](const char* k) {

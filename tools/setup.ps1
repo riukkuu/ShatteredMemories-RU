@@ -387,13 +387,15 @@ if ($Game -and (-not $haveFiles -or $unknownImage)) {
     Wrong-Input (T 'Файлов игры ещё нет. Выберите образ диска или извлечённый раздел Data Partition.' 'The game files are not here yet. Choose your disc image, or its extracted Data Partition.')
 }
 
-# --- the Russian localization: translated strings and font, on the player's own files (PAL only so far) ---
+# --- the Russian localization: translated strings, font and pictures, on the player's own files (localization\ru or ru_ntsc) ---
 Apply-Localization 0.20
 
 # --- 3 to 5. build ---
 if ($Jobs -le 0) {  # the translated files are large: 2 GB of memory per compiler, one core left for the PC
-    $mem = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB
-    $Jobs = [int][Math]::Max(1, [Math]::Min([Environment]::ProcessorCount - 1, [Math]::Floor($mem / 2)))
+    $mem = 0
+    try { $mem = (Get-CimInstance Win32_OperatingSystem -ErrorAction Stop).FreePhysicalMemory / 1MB } catch {}
+    if ($mem -gt 0) { $Jobs = [int][Math]::Max(1, [Math]::Min([Environment]::ProcessorCount - 1, [Math]::Floor($mem / 2))) }
+    else { $Jobs = [int][Math]::Max(1, [Environment]::ProcessorCount - 1) }  # no WMI: one job per core but one
 }
 $log = Join-Path $Data 'setup.log'
 Set-Content -LiteralPath $log -Value (T "установка $Version, потоков: $Jobs" "set-up of $Version, $Jobs jobs") -Encoding utf8
