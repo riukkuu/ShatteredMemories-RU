@@ -2,7 +2,7 @@
 #   tools\build.ps1 [-Config Debug|Release] [-Jobs N] [-Target shsm_game] [-Tools folder] [-Title SHLPA4|R5WEA4]
 # -Tools: the folder tools\toolchain.ps1 filled, instead of Visual Studio.
 # -Title: the disc the game is built for: its title config (tools\recomp\config\<id>) and its translated code
-# (generated\ for the PAL disc SHLPA4, generated_ntsc\ for the USA disc R5WEA4). Without it the build folder keeps
+# (generated\ for the PAL disc SHLPA4, generated_ntsc\ for the NTSC-U (USA) disc R5WEA4). Without it the build folder keeps
 # the disc it was configured for.
 param(
   [ValidateSet('Debug', 'Release', 'Trace')][string]$Config = 'Debug',

@@ -28,7 +28,7 @@ constexpr Slot kSlotsPal[] = {
     {"files\\data.arc", 1270284288ull, 110544, "data_arc_2c238276.bin", "data_arc_2c238276_orig.bin"},
     {"sys\\main.dol", 4178008ull, 15364, "main_dol_font.bin", "main_dol_font_orig.bin"},
 };
-// The USA disc (R5WEA4), Metallist's dub of it: the two string tables, 17 compressed pictures of the warning and
+// The NTSC-U (USA) disc (R5WEA4), Metallist's dub of it: the two string tables, 17 compressed pictures of the warning and
 // safety screens, and the font payload. A slot is the whole compressed stream of the clean disc; the Russian
 // stream inside it is shorter and padded, so both languages fit the same bytes (localization\ru_ntsc\patch.json).
 constexpr Slot kSlotsNtsc[] = {

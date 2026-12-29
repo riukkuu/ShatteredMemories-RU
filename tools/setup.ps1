@@ -4,7 +4,7 @@ Makes the playable game on this PC from the player's own disc (docs/PACKAGING.md
 
   powershell -ExecutionPolicy Bypass -File tools\setup.ps1 -Game <folder or disc image> [-Textures <HD texture pack>]
 
--Game is a disc image of the PAL disc (SHLPA4) or the USA disc (R5WEA4; ISO, RVZ, WBFS, CISO, GCZ, WIA), or its
+-Game is a disc image of the PAL disc (SHLPA4) or the USA disc NTSC-U (R5WEA4; ISO, RVZ, WBFS, CISO, GCZ, WIA), or its
 extracted DATA partition. Dolphin's own DolphinTool.exe reads the image: the one on this PC, or with -FetchDolphinTool
 one downloaded from dolphin-emu.org (20 MB, tools\toolchain.ps1). This project never decrypts and holds no keys. Without
 -Game the files kept from an earlier set-up are used (a rebuild after an update).
@@ -40,7 +40,7 @@ $Copied = Join-Path $Data 'extracted\complete.txt'
 $TitleStamp = Join-Path $Data 'title.txt'     # which disc (SHLPA4, R5WEA4) the kept files are from
 $Tools = Join-Path $Root 'buildtools'
 $ConfigRoot = Join-Path $Root 'tools\recomp\config'
-$Titles = @('SHLPA4', 'R5WEA4')               # PAL and USA (NTSC-U): a folder tools\recomp\config\<id> and a title config each
+$Titles = @('SHLPA4', 'R5WEA4')               # PAL and NTSC-U (USA): a folder tools\recomp\config\<id> and a title config each
 $GenDirs = @{ SHLPA4 = 'generated'; R5WEA4 = 'generated_ntsc' }  # the translated code of each disc (tools\build.ps1 -Title)
 $Exe = Join-Path $Root 'build\release\shsm_game.exe'
 $Version = (Get-Content -LiteralPath (Join-Path $Root 'VERSION') -TotalCount 1).Trim()
@@ -141,7 +141,7 @@ function Get-InstalledTitle {
     return ''
 }
 function Test-DiscId([string]$id) {
-    if ($Titles -notcontains $id) { Wrong-Input (T "Это диск $id. Игре нужен диск Silent Hill: Shattered Memories для Wii: PAL (SHLPA4) или США (R5WEA4)." "This is the disc $id. The game needs the Wii disc of Silent Hill: Shattered Memories: PAL (SHLPA4) or USA (R5WEA4).") }
+    if ($Titles -notcontains $id) { Wrong-Input (T "Это диск $id. Игре нужен диск Silent Hill: Shattered Memories для Wii: европейский PAL (SHLPA4) или американский NTSC-U (США, R5WEA4)." "This is the disc $id. The game needs the Wii disc of Silent Hill: Shattered Memories: the European one PAL (SHLPA4) or the American one NTSC-U (USA, R5WEA4).") }
 }
 
 # --- which disc: the one chosen now, else the kept one (a rebuild) ---

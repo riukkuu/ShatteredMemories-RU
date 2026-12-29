@@ -2,7 +2,7 @@
 
 [Русская версия](README.ru.md)
 
-**A Russian fork** of the static recompilation of Silent Hill: Shattered Memories (Wii, PAL and USA) for Windows. It is based on
+**A Russian fork** of the static recompilation of Silent Hill: Shattered Memories (Wii, PAL and NTSC-U) for Windows. It is based on
 [VictorMarcinschi/ShatteredMemories](https://github.com/VictorMarcinschi/ShatteredMemories) (MIT); this fork as a whole
 is distributed under GPL-3.0. The original project, with its full description, screenshots and documentation, lives
 there — everything that is not listed below is its work, unchanged.
@@ -18,13 +18,13 @@ sound, saves and modern controls takes the console's place.
   the language of the menus, all 16 settings with their descriptions, the controls and set-up pages, hints and dialogs —
   and with them the game's own text and font. The choice is kept in `settings.ini` (`[launcher] language=ru|en`) and
   passed to the game at start.
-- **Both Wii discs: the European one (PAL, SHLPA4) and the American one (USA, R5WEA4)**: the launcher and the set-up
+- **Both Wii discs: the European one PAL (SHLPA4) and the American one NTSC-U (USA, R5WEA4)**: the launcher and the set-up
   recognise either disc image or extracted Data Partition, check its files against its own title config
   (`tools\recomp\config\<id>`) and build the game for it. The disc used is kept in `gamedata\title.txt`; choosing the
   other disc replaces the kept files and builds the game anew.
-- **Russian localization of the game** by **Metallist** (translated text, a Cyrillic font and, for the USA disc, the
-  translated warning screens), shipped as a small patch without any game files: `localization\ru` for the PAL disc
-  (~240 KB) and `localization\ru_ntsc` for the USA disc (~1.7 MB). The set-up applies the one of your disc to your own
+- **Russian localization of the game** by **Metallist** (translated text, a Cyrillic font and, for the NTSC-U (USA) disc,
+  the translated warning screens), shipped as a small patch without any game files: `localization\ru` for the PAL disc
+  (~240 KB) and `localization\ru_ntsc` for the NTSC-U (USA) disc (~1.7 MB). The set-up applies the one of your disc to your own
   files; it can also be applied by hand with `tools\localize.ps1`. English is the original text, font and screens of
   the disc: the game splices the needed bytes into its files in memory as it reads them, so the language switches
   instantly both ways.
@@ -52,8 +52,8 @@ sound, saves and modern controls takes the console's place.
 </tr>
 </table>
 
-**No game files are included.** You need your own Wii disc of the game: the European one (PAL, SHLPA4) or the American
-one (USA, R5WEA4).
+**No game files are included.** You need your own Wii disc of the game: the European one PAL (SHLPA4) or the American
+one NTSC-U (USA, R5WEA4).
 
 ## How to play
 
@@ -72,7 +72,7 @@ Settings, saves and logs are in `userdata\` beside the program ([docs/LAUNCHER.m
 The game's text is translated by **Metallist** (translation and font). The repository holds only the patches, not the
 game's files. For the European disc (`localization\ru`): two compressed Russian string tables for `files\data.arc` and
 the compressed `FontEUR` payload for `sys\main.dol`, at the same offsets and sizes as on the PAL disc. For the American
-disc (`localization\ru_ntsc`): the same kind of patch for the USA files, plus 17 translated warning and safety screens
+disc NTSC-U (USA) (`localization\ru_ntsc`): the same kind of patch for its files, plus 17 translated warning and safety screens
 inside `files\data.arc`. The set-up applies the patch of your disc automatically after extracting it; by hand:
 
 ```
