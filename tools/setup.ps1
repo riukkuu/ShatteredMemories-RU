@@ -314,7 +314,10 @@ function Build([string]$target, [double]$from, [double]$to, [string]$text) {
     $ErrorActionPreference = 'Stop'
     if ($code) {
         $why = @(Select-String -LiteralPath $log -Pattern ': (fatal )?error|error:|LNK\d+' | Select-Object -Last 3 | ForEach-Object { $_.Line.Trim() }) -join "`n"
-        Stop-Setup (T "$why`nСборка остановлена. Полный журнал: $log" "$why`nBuilding stopped. The full log is $log")
+        # nothing that looks like an error line: the last lines of the log still tell where it stopped
+        if (-not $why) { $why = @(Get-Content -LiteralPath $log -Tail 8 | Where-Object { "$_".Trim() } | Select-Object -Last 3) -join "`n" }
+        # The launcher's Set Up page shows the last lines of this script: the reason goes after the summary, not before it.
+        Stop-Setup (T "Сборка остановлена. Полный журнал: $log`n$why" "Building stopped. The full log is $log`n$why")
     }
 }
 Build 'shsm_recomp' 0.20 0.25 (T 'Сборка рекомпилятора' 'Building the recompiler')

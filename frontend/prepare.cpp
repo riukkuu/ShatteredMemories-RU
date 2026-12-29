@@ -8,6 +8,9 @@
 namespace fe {
 namespace st = shsm::settings;
 namespace {
+// The most of a failure's last lines kept for the Set Up page: the script's summary and up to three error lines.
+constexpr size_t kTailLines = 5, kTailChars = 1000;
+
 // powershell -File tools\setup.ps1 with its output on `out`; in a job of its own, so that closing this program
 // (or RecompLauncher's Cancel) also ends the compilers it started.
 bool start_script(const Paths& p, const std::string& game, const std::string& textures, Accepted accepted, HANDLE out, HANDLE* job, HANDLE* process) {
@@ -63,7 +66,7 @@ void Setup::start(const Paths& p, const std::string& game, const std::string& te
   stop();
   progress = at_ = 0;
   text = line_ = st::tr("Запуск", "Starting");
-  last_.clear();
+  tail_.clear();
   code_ = -1;
   HANDLE rd = nullptr, wr = nullptr, process = nullptr;
   SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
@@ -97,8 +100,16 @@ void Setup::read(HANDLE pipe, HANDLE process) {
         char* end = nullptr;
         at_ = std::strtof(l.c_str() + 9, &end);
         line_ = *end ? end + 1 : "";
+        tail_.clear();  // a new step: what was printed before it did not end the run
       } else {
-        last_ = l.rfind("wrong-input ", 0) == 0 ? l.substr(l.find(' ', 12) + 1) : l;  // "wrong-input game <reason>"
+        // "wrong-input game <reason>": the page says the reason alone
+        tail_.push_back(l.rfind("wrong-input ", 0) == 0 ? l.substr(l.find(' ', 12) + 1) : l);
+        size_t total = 0;
+        for (const std::string& s : tail_) total += s.size() + 1;
+        while (tail_.size() > 1 && (tail_.size() > kTailLines || total > kTailChars)) {
+          total -= tail_.front().size() + 1;
+          tail_.erase(tail_.begin());
+        }
       }
     }
   }
@@ -117,7 +128,11 @@ bool Setup::poll() {
     std::lock_guard<std::mutex> lk(mu_);
     text = line_;
     progress = at_;
-    if (code > 0) text = last_.empty() ? st::tr("Установка остановлена (код ", "The set-up stopped (code ") + std::to_string(code) + ")." : last_;
+    if (code > 0) {
+      std::string why;
+      for (const std::string& s : tail_) why += (why.empty() ? "" : "\n") + s;
+      text = why.empty() ? st::tr("Установка остановлена (код ", "The set-up stopped (code ") + std::to_string(code) + ")." : why;
+    }
   }
   if (code < 0) return false;
   state = code ? kFailed : kDone;

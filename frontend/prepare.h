@@ -6,6 +6,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "game.h"
 
@@ -36,7 +37,10 @@ struct Setup {  // the same in the background for the launcher's own page
   std::thread reader_;
   HANDLE job_ = nullptr;
   std::mutex mu_;
-  std::string line_, last_;
+  std::string line_;
+  // What was printed since the last "progress" line: when the script stops, that is its summary and the compiler's
+  // own error lines. The page shows them, so a failure says what went wrong and not only that it did.
+  std::vector<std::string> tail_;
   float at_ = 0;
   std::atomic<int> code_{-1};
 };

@@ -6,7 +6,7 @@ and Windows' own Bahnschrift font, with nothing from the game.
 | Page | What it does |
 |---|---|
 | Play | starts the game and hides until it ends (Quit to Desktop in the game's main menu ends both); says why when it stopped with an error |
-| Set Up | shown in place of Play until the game is built: choose the disc image or the extracted disc and, if you have one, an HD texture pack; see the progress |
+| Set Up | shown in place of Play until the game is built: choose the disc image or the extracted disc and, if you have one, an HD texture pack; see the progress, and if it stops, the script's last lines (the log path and the reason the compiler gave) |
 | Settings | every setting with its explanation, saved at once |
 | Controls | every action with its keys and controller buttons; select one and press the new input |
 

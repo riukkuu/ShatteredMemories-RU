@@ -551,20 +551,35 @@ struct App {
     header(c, st::tr("Установка", "Set Up"), a);
     light(1100, 480);
     float y = 260;
-    auto para = [&](const std::string& s, uint32_t col_) {
-      for (const std::string& l : c.wrap(0, s, 28, 1150)) c.text(0, l, 160, y, 28, with_alpha(col_, a)), y += 40;
+    auto para = [&](const std::string& s, uint32_t col_, float size = 28, float lh = 40) {
+      for (const std::string& l : c.wrap(0, s, size, 1150)) c.text(0, l, 160, y, size, with_alpha(col_, a)), y += lh;
       y += 18;
     };
     if (setup.state == Setup::kIdle || setup.state == Setup::kFailed) {
+      // A failure is read for its reason first: the text around it is a size smaller, which leaves the room for
+      // the script's summary and the compiler's own lines above the buttons.
+      const bool failed = setup.state == Setup::kFailed;
+      const float body = failed ? 24 : 28, lh = failed ? 32 : 40;
       para(st::tr("Эта программа не содержит файлов игры. Она один раз превращает вашу копию в программу для Windows на этом ПК.",
-                  "This program contains nothing from the game. It turns your own copy into a Windows program, on this PC, once."), kText);
+                  "This program contains nothing from the game. It turns your own copy into a Windows program, on this PC, once."), kText, body, lh);
       para(st::tr("Нужен PAL-диск версии Wii (SHLPA4): образ диска (ISO, RVZ, WBFS) или папка с извлечённым разделом Data Partition.",
-                  "You need the PAL disc of the Wii game (SHLPA4): a disc image (ISO, RVZ, WBFS), or the folder of its extracted Data Partition."), kText);
+                  "You need the PAL disc of the Wii game (SHLPA4): a disc image (ISO, RVZ, WBFS), or the folder of its extracted Data Partition."), kText, body, lh);
       para(st::tr("Игра компилируется на этом ПК. Установка скачивает недостающее в папку игры: компилятор и SDK Microsoft "
                   "(130 МБ) и инструмент Dolphin для дисков (20 МБ). Ничего не устанавливается в Windows. Выбор диска означает согласие с лицензиями Microsoft.",
                   "The game is compiled on this PC. The set-up downloads what is missing into the game's folder: Microsoft's compiler and SDK "
-                  "(130 MB) and Dolphin's disc tool (20 MB). Nothing is installed in Windows. Choosing your disc accepts Microsoft's licences."), kText);
-      if (setup.state == Setup::kFailed) para(setup.text, kRed);
+                  "(130 MB) and Dolphin's disc tool (20 MB). Nothing is installed in Windows. Choosing your disc accepts Microsoft's licences."), kText, body, lh);
+      if (failed) {
+        // Everything the script printed after its last progress line: the summary and the error lines. Wrapped in the
+        // same small face; the buttons and the optional HD-texture line below keep their place (the hints are at 1000).
+        auto lines = c.wrap(0, setup.text, body, 1150);
+        const int fit = std::max(2, int((782 - y) / lh));
+        if (int(lines.size()) > fit) {
+          lines.resize(size_t(fit));
+          lines.back() += "…";
+        }
+        for (const std::string& l : lines) c.text(0, l, 160, y, body, with_alpha(kRed, a)), y += lh;
+        y += 18;
+      }
       const char* const buttons[] = {st::tr("Выбрать образ", "Choose disc image"), st::tr("Выбрать папку", "Choose folder"),
                                      st::tr("Лицензии", "Read the licences"), st::tr("HD-текстуры...", "HD texture pack...")};
       for (int i = 0; i < 4; ++i) {
@@ -851,7 +866,12 @@ int previews(App& app, const std::string& dir) {
   shot("setup");
   app.setup.state = Setup::kRunning, app.setup.text = st::tr("Компиляция игры: 412 из 640 файлов", "Compiling the game: 412 of 640 files"), app.setup.progress = 0.62f;
   shot("setup_running");
-  app.setup.state = Setup::kFailed, app.setup.text = st::tr("sys/main.dol — не PAL-версия игры.", "sys/main.dol is not the PAL version of the game.");
+  app.setup.state = Setup::kFailed;
+  // what tools\setup.ps1 prints when a build fails: the summary and the compiler's own line after it
+  app.setup.text = st::tr("Сборка остановлена. Полный журнал: C:\\Games\\ShatteredMemories\\gamedata\\setup.log\n"
+                          "C:\\Games\\ShatteredMemories\\generated\\code_00.cpp(12,10): fatal error: 'funcs.h' file not found",
+                          "Building stopped. The full log is C:\\Games\\ShatteredMemories\\gamedata\\setup.log\n"
+                          "C:\\Games\\ShatteredMemories\\generated\\code_00.cpp(12,10): fatal error: 'funcs.h' file not found");
   shot("setup_failed");
   return bad ? 1 : 0;
 }
