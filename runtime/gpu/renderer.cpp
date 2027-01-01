@@ -107,6 +107,7 @@ struct Image {
   VkImage img = VK_NULL_HANDLE;
   VkDeviceMemory mem = VK_NULL_HANDLE;
   VkImageView view = VK_NULL_HANDLE;
+  uint32_t w = 0, h = 0;  // size it was made with (evict_copies)
 };
 struct Texture {
   Image im;
@@ -164,7 +165,7 @@ struct CopyTex {
   bool force_enc = false;
   uint32_t dbg_route = 0;  // SHSM_RES_COPY_DEBUG: per generation, 2 bits: 0 none, 1 one pass, 2 encoded; newest low
   uint32_t dbg_native = 0, dbg_hidec = 0;  // sampled at native size / decoded from enc_hi, since the last dump  // sampled in more than one texture format: always through enc_hi
-  uint32_t tw = 0, th = 0, cfmt = 0, stride = 0, bytes = 0;
+  uint32_t tw = 0, th = 0, cfmt = 0, stride = 0, bytes = 0, addr = 0;
   bool shadow16 = false;  // SHSM_SHADOW_DEPTH: a shadow map with 16-bit depth
   bool low_byte = false;  // and the image draws sample has the low byte (not the native-size fallback above 1x)
   uint64_t gen = 0;
@@ -172,6 +173,8 @@ struct CopyTex {
   bool valid = false;    // written, and guest memory still holds what was written
   uint64_t mem_hash = 0, mem_checked = ~0ull;
   std::unordered_map<uint64_t, DecodedTex> dec;  // by sampled texture format (| kHiKey | kPalKey)
+  uint64_t used = 0;     // Vk::xfb_copies at the last copy here or lookup of it (evict_copies)
+  uint64_t looked = 0;   // and when evict_copies last compared it with guest memory
 };
 struct PendingCopy {
   VkDeviceSize off;        // EFB pixels (CPU encode path, and check mode)
@@ -331,6 +334,9 @@ struct Vk {
   // mask, scissored to the copy's rectangle); off, vkCmdClearAttachments clears colour and alpha both.
   bool masked_clear = false;
   bool fill_edge = true;  // SHSM_FILL_EDGE=0 off: see fill_from_edge
+  bool corner_edge = true;  // SHSM_CORNER_EDGE=0 off: see inside_corner
+  struct Corner { uint32_t w, h, stride; };
+  std::unordered_map<uint32_t, Corner> last_copy;  // by address: the size of the newest texture copy there
   VkPipelineLayout clear_layout = VK_NULL_HANDLE;
   VkPipeline clear_pipe[2] = {};  // [0] colour only (alpha kept), [1] alpha only (colour kept)
   uint64_t n_masked_drawn = 0;
@@ -474,6 +480,10 @@ struct Vk {
   uint64_t evict_idle = 300;           // SHSM_TEX_IDLE=n: frames without a use before a texture may go
   bool evicting = false;
   uint64_t tex_bytes = 0, n_evicted = 0;
+  // Copy textures given up (evict_copies) and their descriptor sets, by layout, for the next ones.
+  std::unordered_map<VkDescriptorSetLayout, std::vector<VkDescriptorSet>> free_sets;
+  uint32_t copy_limit = 512;              // SHSM_COPY_TEX=n: copy textures kept before idle ones go by age alone
+  uint64_t copy_bytes = 0, n_copies_dropped = 0;  // as of the last evict_copies
   bool recording = false, rendering = false;
   bool xf_dirty = true;
   uint32_t xf_base = 0, bp_base = 0;
@@ -526,6 +536,7 @@ Buffer make_buffer(VkDeviceSize size, VkBufferUsageFlags usage, bool readback = 
 
 Image make_image(uint32_t w, uint32_t h, uint32_t levels, VkFormat fmt, VkImageUsageFlags usage, VkImageAspectFlags aspect) {
   Image im;
+  im.w = w, im.h = h;
   VkImageCreateInfo ci{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
   ci.imageType = VK_IMAGE_TYPE_2D;
   ci.format = fmt;
@@ -676,8 +687,11 @@ void add_gpu_time(uint32_t first, uint32_t n) {
   uint64_t ts[2 * Vk::kCmds] = {};
   const uint32_t nq = 2 * n;
   if (vkGetQueryPoolResults(v.dev, v.ts_pool, 2 * first, nq, sizeof(uint64_t) * nq, ts, 8, VK_QUERY_RESULT_64_BIT) == VK_SUCCESS)
-    for (uint32_t i = 0; i < nq; i += 2)
-      if (ts[i + 1] > ts[i]) v.gpu_ms += double(ts[i + 1] - ts[i]) * v.ts_period_ns / 1e6;
+    for (uint64_t i = 0, end = 0; i < nq; i += 2) {
+      const uint64_t from = std::max(ts[i], end);
+      if (ts[i + 1] > from) v.gpu_ms += double(ts[i + 1] - from) * v.ts_period_ns / 1e6;
+      end = std::max(end, ts[i + 1]);
+    }
 }
 
 void flush() {
@@ -867,6 +881,95 @@ void evict_textures() {
   if (!v.evicting) return;
   const bool tight = used > v.desc_limit / 8 * 7;
   drop_textures(tight ? 2 : v.evict_idle, tight ? 64 : 16);
+}
+
+// A descriptor set for a copy texture: one given back, or a new one from the pool.
+VkDescriptorSet take_set(VkDescriptorPool pool, VkDescriptorSetLayout layout) {
+  if (auto it = v.free_sets.find(layout); it != v.free_sets.end() && !it->second.empty()) {
+    const VkDescriptorSet set = it->second.back();
+    it->second.pop_back();
+    return set;
+  }
+  VkDescriptorSetAllocateInfo a{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+  a.descriptorPool = pool;
+  a.descriptorSetCount = 1;
+  a.pSetLayouts = &layout;
+  VkDescriptorSet set = VK_NULL_HANDLE;
+  if (vkAllocateDescriptorSets(v.dev, &a, &set) != VK_SUCCESS)
+    fatal("renderer: out of EFB copy descriptor sets (%zu copy textures)", v.copytex.size());
+  return set;
+}
+void give_set(VkDescriptorSetLayout layout, VkDescriptorSet set) {
+  if (set) v.free_sets[layout].push_back(set);
+}
+
+void drop_copy(CopyTex& t) {
+  give_set(v.cdsl, t.enc_set);
+  give_set(v.cdsl, t.enc_hi_set);
+  give_set(v.tdsl, t.tile_set);
+  give_set(v.ezdsl, t.encz_set);
+  for (auto& [key, d] : t.dec) {
+    give_set(d.pal ? v.pdsl : v.cdsl, d.set);
+    give_set(v.cdsl, d.fused_set);
+    for (const auto& s : d.desc) v.free_descs.push_back(s.second);
+    if (d.pal) --v.n_pal_images, v.pal_image_bytes -= uint64_t(d.im.w) * d.im.h * 4;
+    destroy_image(d.im);
+    if (d.palbuf.buf) {
+      vkDestroyBuffer(v.dev, d.palbuf.buf, nullptr);
+      vkFreeMemory(v.dev, d.palbuf.mem, nullptr);
+    }
+  }
+  destroy_image(t.enc);
+  destroy_image(t.enc_hi);
+}
+
+// Once per frame, at the XFB copy: gives up copy textures no copy went to and no draw read for `evict_idle` frames. They are
+// kept by address and size, and the game puts its copies elsewhere in every place, so without this they filled the video
+// memory and, after two to three hours, the descriptor pool (issues 7 and 10). First those whose bytes in guest memory are
+// something else by now: no lookup can be answered with them again. The others only when there are too many, the longest idle
+// first: drawn again, they come from guest memory, at the native resolution.
+void evict_copies() {
+  if (!v.evict) return;
+  constexpr uint64_t kHighBytes = 1024ull << 20;
+  uint64_t idle = std::max<uint64_t>(v.evict_idle, 2);  // at least two frames: the GPU is done with them (drop_textures)
+  if (v.copytex.size() > v.copy_limit * 2) idle = 2;
+  auto size = [](const Image& im) { return uint64_t(im.w) * im.h * 4; };
+  auto bytes = [&](const CopyTex& t) {
+    uint64_t n = size(t.enc) + size(t.enc_hi);
+    for (const auto& kv : t.dec) n += size(kv.second.im);
+    return n;
+  };
+  auto waited_for = [](const CopyTex& t) {  // its bytes are still on their way to guest memory
+    for (const PendingCopy& p : v.pending)
+      if (p.ct == &t) return true;
+    for (const Batch* b : v.batches)
+      for (const PendingCopy& p : b->copies)
+        if (p.ct == &t) return true;
+    return false;
+  };
+  v.copy_bytes = 0;
+  auto oldest = v.copytex.end(), next = v.copytex.end();
+  for (auto it = v.copytex.begin(); it != v.copytex.end(); ++it) {
+    const CopyTex& t = it->second;
+    v.copy_bytes += bytes(t);
+    if (t.used + idle > v.xfb_copies || t.pending || waited_for(t)) continue;
+    if (oldest == v.copytex.end() || t.used < oldest->second.used) oldest = it;
+    if (next == v.copytex.end() || t.looked < next->second.looked) next = it;
+  }
+  auto gone = v.copytex.end();
+  if (next != v.copytex.end() && v.xfb_copies % 8 == 0) {  // one at a time, in turn
+    CopyTex& t = next->second;
+    t.looked = v.xfb_copies;
+    if (!t.valid || hash64(gx::hooks().mem(t.addr), t.bytes) != t.mem_hash) gone = next;
+  }
+  if (gone == v.copytex.end() && (v.copytex.size() > v.copy_limit || v.copy_bytes > kHighBytes)) gone = oldest;
+  if (gone == v.copytex.end()) return;
+  v.copy_bytes -= bytes(gone->second);
+  drop_copy(gone->second);
+  v.copytex.erase(gone);
+  ++v.n_copies_dropped;
+  ++v.tex_epoch;
+  if (v.rt_on) rt::textures_dropped();
 }
 
 uint32_t tex_reg(uint32_t map, uint32_t base) { return map < 4 ? base + map : base + 0x20 + (map - 4); }
@@ -1883,7 +1986,8 @@ void tev_eval(const gx::GxState& g, const float tx[8][4], float ras, float out[3
     for (int j = 0; j < 3; ++j) r[(cc >> 22) & 3][j] = cres[j];
     r[(ac >> 22) & 3][3] = ares;
   }
-  for (int j = 0; j < 3; ++j) out[j] = std::clamp(r[0][j], 0.0f, 1.0f);
+  const uint32_t last = (g.bp[0xC0 + 2 * (stages - 1)] >> 22) & 3;  // the last stage's register is the pixel (gx_uber.frag)
+  for (int j = 0; j < 3; ++j) out[j] = std::clamp(r[last][j], 0.0f, 1.0f);
 }
 
 // Reflections: what a ray that hits this draw sees (rt::Material): the light texture among the
@@ -2077,6 +2181,69 @@ void fill_from_edge(const gx::GxState& g, const gx::Draw& d) {
   for (HostVertex& t : v.verts) t.pos[0] -= back, t.pos[1] -= back;
 }
 
+uint32_t tex_bits(uint32_t tfmt);
+uint32_t block_row_bytes(uint32_t bits, uint32_t w);
+// The glow's last step: the game copies its 160 x 120 picture into the corner of a 320 x 240 texture that still holds the
+// scene, and stretches that corner over the screen. At the right and bottom edge the linear filter reads the texel after
+// the corner: a line of the scene in dark places (by these numbers on the Wii too). A quad that ends exactly where the newest copy at
+// its texture's address does is cut at the last texel's centre, and the strip after the cut shows that texel.
+bool inside_corner(const gx::GxState& g, const gx::Draw& d, std::vector<HostVertex>& verts) {
+  if (!v.corner_edge || d.count != 4 || (d.primitive & 0xF8) != 0x80 || g.xf[0x1026] != 1) return false;
+  const uint32_t ord = g.bp[0x28], m = ord & 7;
+  if ((g.bp[0x00] & 0xF) != 1 || ((g.bp[0x00] >> 16) & 7) || !(ord & 0x40) || ((ord >> 3) & 7)) return false;
+  if (!((g.bp[tex_reg(m, 0x80)] >> 4) & 1)) return false;  // not filtered
+  const auto it = v.last_copy.find((g.bp[tex_reg(m, 0x94)] & 0xFFFFFF) << 5);
+  if (it == v.last_copy.end()) return false;
+  const uint32_t img0 = g.bp[tex_reg(m, 0x88)], bits = tex_bits((img0 >> 20) & 0xF);
+  const uint32_t size[2] = {(img0 & 0x3FF) + 1, ((img0 >> 10) & 0x3FF) + 1}, part[2] = {it->second.w, it->second.h};
+  if ((part[0] >= size[0] && part[1] >= size[1]) || !bits || it->second.stride != block_row_bytes(bits, size[0])) return false;
+  constexpr uint32_t kOne = 0x3F800000;
+  const uint32_t t = ((g.xf[0x1018] >> 6) & 63) * 4;  // the coordinates reach the texture unchanged
+  if (g.xf[t] != kOne || g.xf[t + 1] || g.xf[t + 2] || g.xf[t + 3] || g.xf[t + 4] || g.xf[t + 5] != kOne || g.xf[t + 6] || g.xf[t + 7])
+    return false;
+  float lo[2], hi[2], cut[2];
+  bool any = false;
+  for (uint32_t a = 0; a < 2; ++a) {
+    lo[a] = hi[a] = verts[0].tc[a];
+    for (uint32_t i = 1; i < 4; ++i) lo[a] = std::min(lo[a], verts[i].tc[a]), hi[a] = std::max(hi[a], verts[i].tc[a]);
+    const float su = float((g.bp[0x30 + a] & 0xFFFF) + 1);
+    cut[a] = hi[a];
+    // (a coordinate over the whole texture: its wrap mode clamps)
+    if (part[a] < size[a] && std::fabs(hi[a] * su - float(part[a])) < 0.01f && lo[a] * su < float(part[a]) - 1.0f)
+      cut[a] = (float(part[a]) - 0.5f) / su, any = true;
+  }
+  if (!any || lo[0] >= hi[0] || lo[1] >= hi[1]) return false;
+  const HostVertex* at[4] = {};  // by corner: bit 0 the far s, bit 1 the far t
+  uint32_t corner[4];
+  for (uint32_t i = 0; i < 4; ++i) {
+    const HostVertex& q = verts[i];
+    if ((q.tc[0] != lo[0] && q.tc[0] != hi[0]) || (q.tc[1] != lo[1] && q.tc[1] != hi[1]) || q.col0 != verts[0].col0 || q.col1 != verts[0].col1)
+      return false;
+    corner[i] = uint32_t(q.tc[0] == hi[0]) | uint32_t(q.tc[1] == hi[1]) << 1;
+    at[corner[i]] = &q;
+  }
+  if (!at[0] || !at[1] || !at[2] || !at[3]) return false;
+  HostVertex out[16];
+  uint32_t n = 0;
+  for (uint32_t cell = 0; cell < 4; ++cell) {  // bit 0: the strip after the cut in s, bit 1: in t
+    if (((cell & 1) && cut[0] == hi[0]) || ((cell & 2) && cut[1] == hi[1])) continue;
+    for (uint32_t i = 0; i < 4; ++i) {
+      HostVertex& o = out[n++] = verts[0];
+      float f[2];
+      for (uint32_t a = 0; a < 2; ++a) {
+        const bool strip = (cell >> a) & 1, far_end = (corner[i] >> a) & 1;
+        const float place = strip ? (far_end ? hi[a] : cut[a]) : (far_end ? cut[a] : lo[a]);
+        f[a] = place == hi[a] ? 1.0f : (place - lo[a]) / (hi[a] - lo[a]);
+        o.tc[a] = std::min(place, cut[a]);
+      }
+      for (uint32_t k = 0; k < 3; ++k)
+        o.pos[k] = (at[0]->pos[k] * (1 - f[0]) + at[1]->pos[k] * f[0]) * (1 - f[1]) + (at[2]->pos[k] * (1 - f[0]) + at[3]->pos[k] * f[0]) * f[1];
+    }
+  }
+  verts.assign(out, out + n);
+  return true;
+}
+
 bool depth_ramp(uint32_t addr) {
   if (v.ramp_addr == addr && v.ramp_frame == v.frame) return v.ramp_ok;
   v.ramp_addr = addr;
@@ -2171,10 +2338,12 @@ void on_draw(const gx::Draw& d) {
     pc.flags = load_vertices(d, v.verts);
   }
   if (v.scale > 1 && v.fill_edge) fill_from_edge(g, d);
+  inside_corner(g, d, v.verts);
+  const uint32_t nverts = uint32_t(v.verts.size());
   Scoped rec(kRecord);
   uint32_t topo;
   VkDeviceSize vbytes = v.verts.size() * sizeof(HostVertex);
-  build_indices(d.primitive, 0, d.count, topo);
+  build_indices(d.primitive, 0, nverts, topo);
   if (v.indices.empty()) return;
   if (rt_kind) pc.rt_light = rt::light_slot(g.xf);
   uint32_t mtx_slot = 255;  // reflections: the draw's position matrix slot (rt::scene_add)
@@ -2335,7 +2504,7 @@ void on_draw(const gx::Draw& d) {
   // The rings stay bound at offset 0: the draw's place in them is its first index / vertex.
   vkCmdDrawIndexed(v.cmd, uint32_t(v.indices.size()), 1, uint32_t(ioff / 4), int32_t(voff / sizeof(HostVertex)), 0);
   ++v.stats.draws;
-  v.stats.vertices += d.count;
+  v.stats.vertices += nverts;
   v.native_ok = v.depth_ok = false;
   if (++v.draws_in_cmd >= Vk::kEarlyDraws && v.draws_in_cmd % Vk::kEarlyDraws == 0) {
     LARGE_INTEGER q;
@@ -2486,15 +2655,7 @@ void set_storage_pair(VkDescriptorSet set, VkImageView a, VkImageView b) {
   vkUpdateDescriptorSets(v.dev, 2, w, 0, nullptr);
 }
 
-VkDescriptorSet alloc_compute_set() {
-  VkDescriptorSetAllocateInfo a{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
-  a.descriptorPool = v.cpool;
-  a.descriptorSetCount = 1;
-  a.pSetLayouts = &v.cdsl;
-  VkDescriptorSet set = VK_NULL_HANDLE;
-  if (vkAllocateDescriptorSets(v.dev, &a, &set) != VK_SUCCESS) fatal("renderer: out of EFB copy descriptor sets");
-  return set;
-}
+VkDescriptorSet alloc_compute_set() { return take_set(v.cpool, v.cdsl); }
 
 // A new image in GENERAL layout (the transition is recorded; call outside rendering).
 Image make_general_image(uint32_t w, uint32_t h, VkFormat f, VkImageUsageFlags usage) {
@@ -2571,6 +2732,7 @@ uint32_t copy_texture_desc(CopyTex& ct, uint32_t tfmt, uint32_t mode0, uint32_t 
   // Above 1x the draws sample the copy at the internal resolution when this generation has it
   // (already written by the one-pass copy, or encoded in enc_hi); else at native size.
   ct.sampled_gen = ct.gen;
+  ct.used = v.xfb_copies;
   // A paletted lookup has one decoded image per format, re-decoded when the palette changes. (One per
   // palette would fill the video memory: an animated palette makes ~40 MB images at 4K many times a second.)
   const uint64_t pkey = tlut ? kPalKey : 0;
@@ -2608,11 +2770,7 @@ uint32_t copy_texture_desc(CopyTex& ct, uint32_t tfmt, uint32_t mode0, uint32_t 
         uint8_t idx[256];
         for (uint32_t i = 0; i < 256; ++i) idx[i] = uint8_t(i);
         decode_texture(kC8, 8, 32, idx, tlut, tlut_fmt, reinterpret_cast<uint32_t*>(d.palbuf.map));
-        VkDescriptorSetAllocateInfo a{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
-        a.descriptorPool = v.cpool;
-        a.descriptorSetCount = 1;
-        a.pSetLayouts = &v.pdsl;
-        if (vkAllocateDescriptorSets(v.dev, &a, &d.set) != VK_SUCCESS) fatal("renderer: out of EFB copy descriptor sets");
+        d.set = take_set(v.cpool, v.pdsl);
         VkDescriptorImageInfo ii[2] = {{VK_NULL_HANDLE, hi ? ct.enc_hi.view : ct.enc.view, VK_IMAGE_LAYOUT_GENERAL},
                                        {VK_NULL_HANDLE, d.im.view, VK_IMAGE_LAYOUT_GENERAL}};
         VkDescriptorBufferInfo bi{d.palbuf.buf, 0, VK_WHOLE_SIZE};
@@ -3212,6 +3370,7 @@ void on_efb_copy(uint32_t c) {
     log_once(0x7E600000ull, LogLevel::Info, "renderer: depth (Z24) EFB copies in use (%s)",
              v.depth_gpu && v.gpu_tex ? "on the GPU" : "through guest memory");
 
+  if (!to_xfb) v.last_copy[dest] = {tw, th, stride};
   uint32_t cbits = copy_bits(fmt);
   bool gpu_path = !to_xfb && v.gpu_tex && cbits && (!depth || v.depth_gpu);
   bool need_efb = !gpu_path || v.gpu_tex == 2;  // pixels for the CPU path (XFB, other formats, check)
@@ -3301,6 +3460,8 @@ void on_efb_copy(uint32_t c) {
   CopyTex* ct = nullptr;
   if (gpu_path) {
     CopyTex& t = v.copytex[copy_key(dest, tw, th)];
+    t.used = v.xfb_copies;
+    t.addr = dest;
     if (!t.enc.img) {
       t.tw = tw;
       t.th = th;
@@ -3312,11 +3473,7 @@ void on_efb_copy(uint32_t c) {
         t.enc_hi_set = alloc_compute_set();
         set_storage_pair(t.enc_hi_set, v.efb_color.view, t.enc_hi.view);
       }
-      VkDescriptorSetAllocateInfo a{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
-      a.descriptorPool = v.cpool;
-      a.descriptorSetCount = 1;
-      a.pSetLayouts = &v.tdsl;
-      if (vkAllocateDescriptorSets(v.dev, &a, &t.tile_set) != VK_SUCCESS) fatal("renderer: out of EFB copy descriptor sets");
+      t.tile_set = take_set(v.cpool, v.tdsl);
       VkDescriptorImageInfo ii{VK_NULL_HANDLE, t.enc.view, VK_IMAGE_LAYOUT_GENERAL};
       VkDescriptorBufferInfo bi{v.readback.buf, 0, VK_WHOLE_SIZE};
       VkWriteDescriptorSet wd[2] = {{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}, {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}};
@@ -3368,11 +3525,7 @@ void on_efb_copy(uint32_t c) {
                      (half ? 1 : 0) | (intensity ? 2 : 0) | (t.shadow16 && S == 1 ? 4 : 0) | (opaque ? 8 : 0)};
     if (depth) {  // from the depth buffer (efb_encode_z.comp)
       if (!t.encz_set) {
-        VkDescriptorSetAllocateInfo za{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
-        za.descriptorPool = v.ezpool;
-        za.descriptorSetCount = 1;
-        za.pSetLayouts = &v.ezdsl;
-        if (vkAllocateDescriptorSets(v.dev, &za, &t.encz_set) != VK_SUCCESS) fatal("renderer: out of depth copy descriptor sets");
+        t.encz_set = take_set(v.ezpool, v.ezdsl);
         VkDescriptorImageInfo zi[2] = {{v.ezsampler, v.efb_depth.view, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL},
                                        {VK_NULL_HANDLE, t.enc.view, VK_IMAGE_LAYOUT_GENERAL}};
         VkWriteDescriptorSet zw[2] = {{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}, {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}};
@@ -3544,6 +3697,7 @@ void on_efb_copy(uint32_t c) {
     resolve_all(kWaitXfb);
   }
   evict_textures();
+  evict_copies();
   hd_frame();
   log_once(0x7E900000ull | (dest >> 8), LogLevel::Info, "renderer: XFB copy %ux%u at (%u,%u) to 0x%08X", w, h, sx, sy, dest);
   if (slot >= 0) presenter_slot_publish(slot, w * S, h * S, dest);
@@ -3578,7 +3732,7 @@ void on_efb_copy(uint32_t c) {
   double el = double(now.QuadPart - last.QuadPart) / double(g_qpf.QuadPart);
   if (el >= 5.0) {
     uint64_t n = v.stats.efb_copies - last_frames;
-    char buf[2600];
+    char buf[3000];
     int k = std::snprintf(buf, sizeof buf, "renderer: %.1f frames/s (XFB copies), %.1f EFB copies/s (XFB + texture), per copy:",
                           double(v.xfb_copies - g_last_xfb) / el, n / el);
     for (int i = 0; i < kTimers; ++i) {
@@ -3616,6 +3770,8 @@ void on_efb_copy(uint32_t c) {
     }
     k += std::snprintf(buf + k, sizeof buf - k, " | texture slots %u of %u (%zu textures, %.0f MB, %llu dropped)", descs_used(),
                        v.desc_limit, v.textures.size(), double(v.tex_bytes) / 1048576.0, (unsigned long long)v.n_evicted);
+    k += std::snprintf(buf + k, sizeof buf - k, " | copy textures %zu (%.0f MB, %llu dropped)", v.copytex.size(),
+                       double(v.copy_bytes) / 1048576.0, (unsigned long long)v.n_copies_dropped);
     if (v.hd_on)
       k += std::snprintf(buf + k, sizeof buf - k, " | HD textures %llu loaded, %.0f MB held, %llu dropped", (unsigned long long)v.n_hd_loaded,
                          double(v.hd_bytes) / 1048576.0, (unsigned long long)v.n_hd_dropped);
@@ -4060,6 +4216,7 @@ bool renderer_init(std::string* err) {
   v.fs = shader(gx_uber_frag, sizeof gx_uber_frag);
   if (v.dst_alpha) v.fs_dual = shader(gx_uber_d_frag, sizeof gx_uber_d_frag);
   if (const char* e = std::getenv("SHSM_FILL_EDGE")) v.fill_edge = std::atoi(e) != 0;
+  if (const char* e = std::getenv("SHSM_CORNER_EDGE")) v.corner_edge = std::atoi(e) != 0;
   if (const char* e = std::getenv("SHSM_MASKED_CLEAR")) v.masked_clear = std::atoi(e) != 0;
   if (v.masked_clear) {  // the masked EFB clear (efb_clear): no vertex input, no depth, colour mask per pipeline
     VkPushConstantRange cpr{VK_SHADER_STAGE_FRAGMENT_BIT, 0, 16};
@@ -4140,6 +4297,7 @@ bool renderer_init(std::string* err) {
   if (const char* e = std::getenv("SHSM_TEX_MEMO")) v.tex_memo_on = *e != '0';
   if (const char* e = std::getenv("SHSM_TEX_EVICT")) v.evict = *e != '0';
   if (const char* e = std::getenv("SHSM_TEX_IDLE")) v.evict_idle = std::strtoull(e, nullptr, 10);
+  if (const char* e = std::getenv("SHSM_COPY_TEX")) v.copy_limit = uint32_t(std::strtoul(e, nullptr, 10));
   if (const char* e = std::getenv("SHSM_TEX_SLOTS")) v.desc_limit = std::clamp<uint32_t>(uint32_t(std::atoi(e)), 16, kMaxTextures);
   v.prompts_on = prompts::on();
   {
@@ -4187,9 +4345,9 @@ bool renderer_init(std::string* err) {
       VkPipelineLayoutCreateInfo zpl = cpl;
       zpl.pSetLayouts = &v.ezdsl;
       VKCHECK(vkCreatePipelineLayout(v.dev, &zpl, nullptr, &v.ezlayout));
-      VkDescriptorPoolSize zps[2] = {{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 256}, {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 256}};
+      VkDescriptorPoolSize zps[2] = {{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 2048}, {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 2048}};
       VkDescriptorPoolCreateInfo zpi{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
-      zpi.maxSets = 256;
+      zpi.maxSets = 2048;
       zpi.poolSizeCount = 2;
       zpi.pPoolSizes = zps;
       VKCHECK(vkCreateDescriptorPool(v.dev, &zpi, nullptr, &v.ezpool));

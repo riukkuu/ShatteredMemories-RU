@@ -7,6 +7,15 @@ zips, and only the parts with the needed files are fetched. Every file is checke
 Only call it when the player has accepted Microsoft's licences.
 #>
 $ToolchainList = Join-Path $PSScriptRoot 'toolchain.txt'
+
+# The oldest clang the game is built with. 19.1.5 (Visual Studio 2022) built a game that crashed at the start (issue 9).
+$OldestClang = 22
+
+# The major version of a clang-cl, 0 if it does not say.
+function Get-ClangMajor([string]$Path) {
+    try { if ("$(& $Path --version)" -match 'clang version (\d+)\.') { return [int]$Matches[1] } } catch {}
+    return 0
+}
 if (-not (Get-Command T -ErrorAction SilentlyContinue)) {
     function T([string]$ru, [string]$en) { if ("$env:SHSM_LANG" -match '^(?i)en') { $en } else { $ru } }
 }
